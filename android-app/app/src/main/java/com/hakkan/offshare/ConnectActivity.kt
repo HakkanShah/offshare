@@ -23,9 +23,17 @@ class ConnectActivity : AppCompatActivity() {
     private lateinit var recentContainer: LinearLayout
     private lateinit var input: EditText
     private var busy = false
+    private var pendingJoin: Triple<String, String, String>? = null
 
     private val scanLauncher = registerForActivityResult(ScanContract()) { result ->
         result.contents?.let { handleScanned(it) }
+    }
+
+    // Resume a pending hotspot-join after the user toggles Wi-Fi in settings.
+    private val settingsReturn = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) {
+        pendingJoin?.let { (s, p, u) -> pendingJoin = null; joinHotspotAndConnect(s, p, u) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,6 +92,17 @@ class ConnectActivity : AppCompatActivity() {
 
     private fun joinHotspotAndConnect(ssid: String, pass: String, url: String) {
         if (busy) return
+        if (!Reqs.wifiOn(this)) {
+            pendingJoin = Triple(ssid, pass, url)
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Turn on Wi-Fi")
+                .setMessage("Wi-Fi must be ON to join the other device's hotspot. Turn it on, then come back.")
+                .setCancelable(false)
+                .setPositiveButton("Open settings") { _, _ -> settingsReturn.launch(Reqs.wifiPanel()) }
+                .setNegativeButton("Cancel") { _, _ -> pendingJoin = null }
+                .show()
+            return
+        }
         busy = true
         toast("Joining “$ssid”… approve the Wi-Fi request if asked.")
         WifiConnect.join(this, ssid, pass, 20000) { ok, msg ->

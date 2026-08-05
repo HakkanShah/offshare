@@ -31,7 +31,15 @@ object Hotspot {
 
                 override fun onFailed(reason: Int) {
                     reservation = null
-                    onResult(null, "Couldn't start the hotspot (code $reason). Make sure Location is ON, or use “same Wi-Fi” mode.")
+                    val why = when (reason) {
+                        // LocalOnlyHotspotCallback reason codes
+                        1 -> "no Wi-Fi channel available"
+                        2 -> "a general Wi-Fi error"
+                        3 -> "Wi-Fi is off or a personal hotspot is already on"
+                        4 -> "hotspots are disabled on this phone"
+                        else -> "an unknown error"
+                    }
+                    onResult(null, "Couldn't start the hotspot ($why). Turn Wi-Fi ON, turn OFF any personal hotspot, then try again — or use “same Wi-Fi” mode.")
                 }
             }, Handler(Looper.getMainLooper()))
         } catch (e: SecurityException) {

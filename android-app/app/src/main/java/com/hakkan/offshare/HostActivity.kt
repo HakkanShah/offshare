@@ -24,7 +24,12 @@ class HostActivity : AppCompatActivity() {
 
     private val permLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { startHotspot() }
+    ) { requestHotspot() }
+
+    // After the user returns from a settings screen, re-run the gate automatically.
+    private val settingsReturn = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { requestHotspot() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,15 +66,42 @@ class HostActivity : AppCompatActivity() {
         renderQr(url)
     }
 
+    /** Gate: ensure permissions + Location + Wi-Fi are on before starting a hotspot. */
     private fun requestHotspot() {
         val needed = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= 33) {
-            if (checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED)
-                needed.add(Manifest.permission.NEARBY_WIFI_DEVICES)
-        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED)
+            needed.add(Manifest.permission.NEARBY_WIFI_DEVICES)
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
             needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
-        if (needed.isEmpty()) startHotspot() else permLauncher.launch(needed.toTypedArray())
+        if (needed.isNotEmpty()) { permLauncher.launch(needed.toTypedArray()); return }
+
+        if (!Reqs.locationOn(this)) {
+            gate("Turn on Location",
+                "Android requires Location to be ON to create a Wi-Fi hotspot. It's only used for the hotspot — your location isn't shared.",
+                Reqs.locationSettings())
+            return
+        }
+        if (!Reqs.wifiOn(this)) {
+            gate("Turn on Wi-Fi",
+                "Wi-Fi must be ON to create the hotspot. Also turn OFF any existing personal hotspot first.",
+                Reqs.wifiPanel())
+            return
+        }
+        startHotspot()
+    }
+
+    private fun gate(title: String, message: String, intent: Intent) {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setCancelable(false)
+            .setPositiveButton("Open settings") { _, _ ->
+                try { settingsReturn.launch(intent) }
+                catch (e: Exception) { Toast.makeText(this, "Couldn't open settings", Toast.LENGTH_SHORT).show() }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun startHotspot() {
