@@ -21,3 +21,4 @@ android-app/gradle/wrapper/gradle-wrapper.properties
 .idea/
 *.iml
 localsend/
+apk-out/
