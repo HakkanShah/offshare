@@ -179,6 +179,25 @@
     </div>
   </div>
 
+  <!-- Selection action bar (multi-select management) -->
+  <div id="selBar" class="sel-bar" hidden>
+    <button id="selClose" class="sel-ic" title="Exit selection" aria-label="Exit selection">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <span id="selCount">0 selected</span>
+    <div class="sel-actions">
+      <button id="selAll" class="btn btn-sm">Select all</button>
+      <button id="selDl" class="btn btn-sm">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 4 5-4"/><path d="M5 21h14"/></svg>
+        Download
+      </button>
+      <button id="selDel" class="btn btn-sm danger">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/></svg>
+        Delete
+      </button>
+    </div>
+  </div>
+
   <div id="toasts" class="toasts"></div>
   <script src="/app.js"></script>
 </body>

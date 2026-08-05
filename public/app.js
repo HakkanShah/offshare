@@ -2,7 +2,7 @@
 
 const $ = (s) => document.querySelector(s);
 const grid = $('#grid');
-const state = { items: [], filter: 'all', query: '', devices: [], myId: null };
+const state = { items: [], filter: 'all', query: '', devices: [], myId: null, selectMode: false, selected: new Set() };
 const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 /* ------------------------------------------------------------ svg icons */
@@ -23,6 +23,8 @@ const ICON_COPY = S('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M
 const ICON_PLAY = S('<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>');
 const ICON_CHECK = S('<path d="M20 6 9 17l-5-5"/>', 2.2);
 const ICON_INBOX = S('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 6h13l3.5 6v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>', 1.9);
+const ICON_X = S('<path d="M18 6 6 18M6 6l12 12"/>', 2.2);
+const ICON_RETRY = S('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/>', 2);
 
 /* --------------------------------------------------------------- helpers */
 function fmtSize(bytes) {
@@ -138,10 +140,84 @@ function render() {
       const cimg = card.querySelector('[data-copyimg]');
       if (cimg) cimg.onclick = (e) => { e.stopPropagation(); handleCopyImage(item); };
     }
-    card.querySelector('[data-preview]').onclick = () => openPreview(item);
+    if (state.selected.has(keyOf(item))) card.classList.add('selected');
+    const chk = document.createElement('span');
+    chk.className = 'sel-check'; chk.innerHTML = ICON_CHECK;
+    card.querySelector('[data-preview]').appendChild(chk);
+
     card.querySelector('[data-del]').onclick = (e) => { e.stopPropagation(); deleteItem(item); };
+    card.addEventListener('click', (e) => {
+      if (card._lp) { card._lp = false; return; }
+      if (e.target.closest('[data-del],[data-copy],[data-copyimg]') || e.target.closest('a')) return;
+      if (state.selectMode) { toggleSelect(item); return; }
+      if (e.target.closest('[data-preview]')) openPreview(item);
+    });
+    attachLongPress(card, () => { card._lp = true; if (!state.selectMode) enterSelect(); toggleSelect(item); });
     grid.appendChild(card);
   });
+}
+
+/* ---------------------------------------------------------- multi-select */
+function keyOf(item) { return item.kind === 'text' ? 't:' + item.id : 'f:' + item.name; }
+function enterSelect() {
+  state.selectMode = true;
+  grid.classList.add('selecting');
+  $('#selBar').hidden = false;
+}
+function exitSelect() {
+  state.selectMode = false;
+  state.selected.clear();
+  grid.classList.remove('selecting');
+  $('#selBar').hidden = true;
+  render();
+}
+function toggleSelect(item) {
+  const k = keyOf(item);
+  if (state.selected.has(k)) state.selected.delete(k); else state.selected.add(k);
+  if (state.selected.size === 0) { exitSelect(); return; }
+  render(); updateSelBar();
+}
+function selectedItems() {
+  return state.items.filter((it) => state.selected.has(keyOf(it)));
+}
+function updateSelBar() {
+  $('#selCount').textContent = `${state.selected.size} selected`;
+}
+async function bulkDelete() {
+  const items = selectedItems();
+  if (!items.length || !confirm(`Delete ${items.length} item(s) from the shared space?`)) return;
+  for (const it of items) {
+    const url = it.kind === 'text' ? `/api/text/${it.id}` : `/api/files/${encodeURIComponent(it.name)}`;
+    try { await fetch(url, { method: 'DELETE' }); } catch (e) {}
+  }
+  toast(`Deleted ${items.length} item(s)`, ICON_CHECK);
+  exitSelect();
+  refreshItems();
+}
+function bulkDownload() {
+  const files = selectedItems().filter((it) => it.kind === 'file');
+  if (!files.length) { toast('Select files to download'); return; }
+  files.forEach((f, i) => {
+    setTimeout(() => {
+      const a = document.createElement('a');
+      a.href = `/api/download/${encodeURIComponent(f.name)}`;
+      a.download = f.name;
+      document.body.appendChild(a); a.click(); a.remove();
+    }, i * 600); // stagger so the browser/WebView accepts each download
+  });
+  toast(`Downloading ${files.length} file(s)…`, ICON_DOWNLOAD);
+}
+function attachLongPress(el, cb) {
+  let timer = null;
+  const start = () => { timer = setTimeout(() => { timer = null; cb(); }, 500); };
+  const clear = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  el.addEventListener('touchstart', start, { passive: true });
+  el.addEventListener('touchend', clear);
+  el.addEventListener('touchmove', clear);
+  el.addEventListener('mousedown', start);
+  el.addEventListener('mouseup', clear);
+  el.addEventListener('mouseleave', clear);
+  el.addEventListener('contextmenu', (e) => { e.preventDefault(); cb(); });
 }
 
 async function refreshItems() {
@@ -199,16 +275,41 @@ function uploadFiles(fileList) {
   item.className = 'upload-item';
   const label = files.length === 1 ? files[0].name : `${files.length} files`;
   const total = files.reduce((s, f) => s + f.size, 0);
-  item.innerHTML = `<div class="up-row"><span class="up-name"></span><span class="up-pct">0%</span></div><div class="progress"><i></i></div>`;
+  item.innerHTML = `<div class="up-row"><span class="up-name"></span>
+    <span class="up-right"><span class="up-pct">0%</span>
+    <button class="up-cancel" title="Cancel">${ICON_X}</button></span></div>
+    <div class="progress"><i></i></div>`;
   item.querySelector('.up-name').textContent = label;
   list.prepend(item);
   const bar = item.querySelector('.progress > i'), pct = item.querySelector('.up-pct');
+  const cancelBtn = item.querySelector('.up-cancel');
 
   // Upload one file per request so both the Node host and the phone host work.
-  let sent = 0, idx = 0;
+  let sent = 0, idx = 0, canceled = false, currentXhr = null;
+
+  function cancel() {
+    canceled = true;
+    try { currentXhr && currentXhr.abort(); } catch (e) {}
+    item.remove(); if (!list.children.length) section.hidden = true;
+    toast('Sending canceled', ICON_X);
+  }
+  cancelBtn.onclick = cancel;
+
+  function fail() {
+    pct.textContent = 'Failed'; pct.style.color = 'var(--danger)'; item.classList.add('up-failed');
+    cancelBtn.innerHTML = ICON_RETRY; cancelBtn.title = 'Retry';
+    cancelBtn.onclick = () => {
+      pct.style.color = ''; item.classList.remove('up-failed');
+      cancelBtn.innerHTML = ICON_X; cancelBtn.title = 'Cancel'; cancelBtn.onclick = cancel;
+      next();
+    };
+  }
+
   function next() {
+    if (canceled) return;
     if (idx >= files.length) {
       bar.style.width = '100%'; pct.textContent = '✓ Sent'; item.classList.add('up-done');
+      cancelBtn.remove();
       toast(`Sent ${label} (${fmtSize(total)})`, ICON_CHECK);
       setTimeout(() => { item.remove(); if (!list.children.length) section.hidden = true; }, 2400);
       refreshItems();
@@ -219,6 +320,7 @@ function uploadFiles(fileList) {
     fd.append('files', f);
     fd.append('from', deviceName());
     const xhr = new XMLHttpRequest();
+    currentXhr = xhr;
     xhr.open('POST', '/api/upload');
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) {
@@ -226,8 +328,12 @@ function uploadFiles(fileList) {
         bar.style.width = p + '%'; pct.textContent = p + '%';
       }
     };
-    xhr.onload = () => { sent += f.size; idx += 1; next(); };
-    xhr.onerror = () => { pct.textContent = 'Failed'; pct.style.color = 'var(--danger)'; };
+    xhr.onload = () => {
+      if (canceled) return;
+      if (xhr.status >= 200 && xhr.status < 300) { sent += f.size; idx += 1; next(); }
+      else fail();
+    };
+    xhr.onerror = () => { if (!canceled) fail(); };
     xhr.send(fd);
   }
   next();
@@ -439,6 +545,18 @@ function runOnboarding() {
     if (!isMobile) setTimeout(() => showModal('#pairModal'), 250);
   };
 }
+
+/* selection action bar */
+$('#selClose').onclick = exitSelect;
+$('#selDel').onclick = bulkDelete;
+$('#selDl').onclick = bulkDownload;
+$('#selAll').onclick = () => {
+  const visible = state.items.filter(matches);
+  const allSelected = visible.length > 0 && visible.every((it) => state.selected.has(keyOf(it)));
+  if (allSelected) visible.forEach((it) => state.selected.delete(keyOf(it)));
+  else visible.forEach((it) => state.selected.add(keyOf(it)));
+  if (state.selected.size === 0) exitSelect(); else { render(); updateSelBar(); }
+};
 
 /* PWA */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

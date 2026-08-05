@@ -26,6 +26,31 @@ class HostServer(private val ctx: Context, private val portNum: Int) : NanoHTTPD
     val dir: File = File(ctx.getExternalFilesDir(null), "OffShare-Files").apply { mkdirs() }
     private val textsFile = File(dir, ".texts.json")
 
+    init {
+        // Android has no usable java.io.tmpdir, so NanoHTTPD's default temp file
+        // manager fails to store multipart uploads. Route temp files to cacheDir.
+        val tmp = File(ctx.cacheDir, "offshare-upload").apply { mkdirs() }
+        setTempFileManagerFactory {
+            object : TempFileManager {
+                private val created = mutableListOf<File>()
+                override fun createTempFile(hint: String?): TempFile {
+                    val f = File.createTempFile("up-", ".tmp", tmp)
+                    created.add(f)
+                    return object : TempFile {
+                        private val out = java.io.FileOutputStream(f)
+                        override fun open() = out
+                        override fun delete() {
+                            try { out.close() } catch (_: Exception) {}
+                            f.delete(); created.remove(f)
+                        }
+                        override fun getName() = f.absolutePath
+                    }
+                }
+                override fun clear() { created.forEach { it.delete() }; created.clear() }
+            }
+        }
+    }
+
     fun lanIp(): String {
         try {
             for (intf in NetworkInterface.getNetworkInterfaces()) {

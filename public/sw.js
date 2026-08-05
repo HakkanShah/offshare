@@ -1,6 +1,6 @@
 // Minimal service worker — enables "Add to Home Screen" / installability.
 // Caches only the app shell; file transfers always go to the live server.
-const CACHE = 'offshare-shell-v6';
+const CACHE = 'offshare-shell-v7';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/icon.svg', '/manifest.json'];
 
 self.addEventListener('install', (e) => {

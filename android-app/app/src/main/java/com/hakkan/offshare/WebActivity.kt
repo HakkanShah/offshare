@@ -105,6 +105,13 @@ class WebActivity : AppCompatActivity() {
             }
         })
 
+        // When a download finishes, offer a "View" action that opens the
+        // system Downloads / file location.
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, downloadDone, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+        )
+
         // Legacy storage permission needed for DownloadManager on API 26–28.
         if (Build.VERSION.SDK_INT <= 28 &&
             checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
@@ -122,10 +129,29 @@ class WebActivity : AppCompatActivity() {
         })
     }
 
+    // Shows "Saved to Downloads · View" and opens the system Downloads on tap.
+    private val downloadDone = object : android.content.BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            try {
+                com.google.android.material.snackbar.Snackbar
+                    .make(web, "Saved to Downloads", com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                    .setAction("View") {
+                        try {
+                            startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } catch (e: Exception) {
+                            Toast.makeText(this@WebActivity, "Open your Files app → Downloads", Toast.LENGTH_LONG).show()
+                        }
+                    }.show()
+            } catch (e: Exception) {}
+        }
+    }
+
     override fun onDestroy() {
         // Unbind from the host's hotspot (if we auto-joined one) so normal
         // connectivity resumes after leaving the session.
         WifiConnect.release()
+        try { unregisterReceiver(downloadDone) } catch (e: Exception) {}
         super.onDestroy()
     }
 }

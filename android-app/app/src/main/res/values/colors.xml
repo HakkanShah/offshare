@@ -1,21 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#FF090A12</color>
-    <color name="surface">#FF12141F</color>
-    <color name="surface2">#FF1E2231</color>
-    <color name="border">#FF262B3B</color>
+    <!-- Skeuomorphic palette (matches the web UI) -->
+    <color name="bg">#FF14151B</color>
+    <color name="surface">#FF23262F</color>
+    <color name="surface2">#FF2A2E39</color>
+    <color name="well">#FF171921</color>
+    <color name="border">#FF2C303B</color>
     <color name="text">#FFEEF0F7</color>
-    <color name="muted">#FF949DB4</color>
-    <color name="faint">#FF5C6479</color>
-    <color name="accent">#FF7C8CFF</color>
-    <color name="accent2">#FFB06BFF</color>
-    <color name="accent_btn">#FF5B64F0</color>
+    <color name="muted">#FF9AA1B2</color>
+    <color name="faint">#FF6A7080</color>
+    <color name="accent">#FF8B83FF</color>
+    <color name="accent2">#FFB884FF</color>
+    <color name="accent_btn">#FF6D5CFF</color>
+    <color name="accent_btn_dark">#FF5A48EA</color>
     <color name="accent_ink">#FFFFFFFF</color>
 
-    <color name="feat_offline">#FF7C8CFF</color>
-    <color name="feat_fast">#FFB06BFF</color>
-    <color name="feat_secure">#FF34D399</color>
-    <color name="feat_offline_bg">#331E2A55</color>
-    <color name="feat_fast_bg">#33301F55</color>
+    <color name="feat_offline">#FF8B83FF</color>
+    <color name="feat_fast">#FFB884FF</color>
+    <color name="feat_secure">#FF37D39B</color>
+    <color name="feat_offline_bg">#332A2E55</color>
+    <color name="feat_fast_bg">#33351F55</color>
     <color name="feat_secure_bg">#33114034</color>
 </resources>
