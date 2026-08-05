@@ -1,14 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#6c8cff"/>
-      <stop offset="1" stop-color="#9d7bff"/>
+    <linearGradient id="gTop" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0" stop-color="#22c9f0"/>
+      <stop offset="1" stop-color="#4f7cff"/>
+    </linearGradient>
+    <linearGradient id="gBot" x1="1" y1="0" x2="0" y2="0.4">
+      <stop offset="0" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#d946ef"/>
+    </linearGradient>
+    <linearGradient id="gLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6d7dff"/>
+      <stop offset="1" stop-color="#a06bff"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#g)"/>
-  <g fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M256 336 V150"/>
-    <path d="M188 218 L256 150 L324 218"/>
-    <path d="M150 300 v52 a20 20 0 0 0 20 20 h172 a20 20 0 0 0 20 -20 v-52"/>
-  </g>
+
+  <!-- top arrow (clockwise) -->
+  <path d="M98,214 A168,168 0 0 1 414,214" fill="none" stroke="url(#gTop)" stroke-width="46" stroke-linecap="round"/>
+  <path d="M388,210 L442,210 L414,258 Z" fill="url(#gTop)"/>
+
+  <!-- bottom arrow (counter-clockwise) -->
+  <path d="M414,298 A168,168 0 0 1 98,298" fill="none" stroke="url(#gBot)" stroke-width="46" stroke-linecap="round"/>
+  <path d="M124,302 L70,302 L98,254 Z" fill="url(#gBot)"/>
+
+  <!-- document in the middle -->
+  <rect x="214" y="192" width="84" height="128" rx="14" fill="#eef0fb"/>
+  <path d="M276,192 L298,214 L276,214 Z" fill="#cfd6f2"/>
+  <rect x="232" y="234" width="48" height="9" rx="4.5" fill="url(#gLine)"/>
+  <rect x="232" y="258" width="48" height="9" rx="4.5" fill="url(#gLine)"/>
+  <rect x="232" y="282" width="32" height="9" rx="4.5" fill="url(#gLine)"/>
 </svg>

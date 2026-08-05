@@ -7,4 +7,18 @@
     <string name="connect">Connect</string>
     <string name="scan_qr">Scan QR code</string>
     <string name="recent">Recent</string>
+
+    <!-- Splash -->
+    <string name="wm_off">Off</string>
+    <string name="wm_share">Share</string>
+    <string name="tagline_full">Share freely. Offline. Effortlessly.</string>
+    <string name="splash_subtitle">Transfer files between phones and laptops without internet. Fast, secure, and simple.</string>
+    <string name="feat_offline_t">100% Offline</string>
+    <string name="feat_offline_s">No internet needed to share files</string>
+    <string name="feat_fast_t">Super Fast</string>
+    <string name="feat_fast_s">High-speed transfers between devices</string>
+    <string name="feat_secure_t">Secure &amp; Private</string>
+    <string name="feat_secure_s">Your files stay on your own network</string>
+    <string name="get_started">Get Started  →</string>
+    <string name="no_login">No login required</string>
 </resources>

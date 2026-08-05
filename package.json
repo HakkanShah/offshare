@@ -7,8 +7,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "bundle": "esbuild server.js --bundle --platform=node --format=cjs --target=node18 --outfile=offshare.build.cjs",
-    "build:exe": "npm run bundle && pkg offshare.build.cjs --targets node22-win-x64 --output dist/OffShare.exe --config package.json"
+    "bundle": "esbuild server.js --bundle --minify --platform=node --format=cjs --target=node18 --outfile=offshare.build.cjs",
+    "build:exe": "npm run bundle && pkg offshare.build.cjs --targets node22-win-x64 --compress Brotli --output dist/OffShare.exe --config package.json"
   },
   "pkg": {
     "assets": [

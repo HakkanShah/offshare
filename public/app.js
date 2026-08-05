@@ -36,6 +36,27 @@ function deviceName() {
   if (!n) { n = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Phone' : 'Desktop'; localStorage.setItem('offshare-name', n); }
   return n;
 }
+async function copyImageToClipboard(url) {
+  try {
+    const blob0 = await (await fetch(url)).blob();
+    // The Clipboard API reliably supports PNG; convert other formats via canvas.
+    let blob = blob0;
+    if (blob0.type !== 'image/png') {
+      const bmp = await createImageBitmap(blob0);
+      const canvas = document.createElement('canvas');
+      canvas.width = bmp.width; canvas.height = bmp.height;
+      canvas.getContext('2d').drawImage(bmp, 0, 0);
+      blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+    }
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return true;
+  } catch (e) { return false; }
+}
+async function handleCopyImage(item) {
+  const ok = await copyImageToClipboard(`/api/raw/${encodeURIComponent(item.name)}`);
+  toast(ok ? 'Image copied to clipboard' : 'Copy needs a secure page — use Download instead',
+    ok ? ICON_CHECK : ICON_DOWNLOAD);
+}
 async function copyToClipboard(text) {
   try { await navigator.clipboard.writeText(text); return true; }
   catch {
@@ -99,6 +120,8 @@ function render() {
       if (item.type === 'image') thumb = `<img loading="lazy" src="${raw}" alt="" />`;
       else if (item.type === 'video') thumb = `<span class="glyph">${iconFor('video')}</span><span class="play-badge">${ICON_PLAY}</span>`;
       else thumb = `<span class="glyph">${iconFor(item.type)}</span>`;
+      const copyBtn = item.type === 'image'
+        ? `<button class="icon-btn" data-copyimg title="Copy image">${ICON_COPY}</button>` : '';
       card.innerHTML = `
         <div class="thumb tint-${item.type}" data-preview>${thumb}</div>
         <div class="card-body">
@@ -106,11 +129,14 @@ function render() {
           <div class="card-meta">
             <span class="card-size">${fmtSize(item.size)}</span>
             <span class="card-actions">
+              ${copyBtn}
               <a class="icon-btn" href="${dl}" download title="Download">${ICON_DOWNLOAD}</a>
               <button class="icon-btn danger" data-del title="Delete">${ICON_TRASH}</button>
             </span>
           </div>
         </div>`;
+      const cimg = card.querySelector('[data-copyimg]');
+      if (cimg) cimg.onclick = (e) => { e.stopPropagation(); handleCopyImage(item); };
     }
     card.querySelector('[data-preview]').onclick = () => openPreview(item);
     card.querySelector('[data-del]').onclick = (e) => { e.stopPropagation(); deleteItem(item); };
@@ -152,6 +178,11 @@ function openPreview(item) {
     else if (item.type === 'audio') body.innerHTML = `<div class="filedrop">${iconFor('audio')}<audio src="${raw}" controls autoplay style="margin-top:16px"></audio></div>`;
     else body.innerHTML = `<div class="filedrop">${iconFor(item.type)}<p style="margin-top:8px">${esc(item.name)}</p><p class="muted">Preview not available — download to open.</p></div>`;
     $('#previewName').textContent = item.name;
+    if (item.type === 'image') {
+      const c = document.createElement('button'); c.className = 'btn'; c.innerHTML = `${ICON_COPY} Copy`;
+      c.onclick = () => handleCopyImage(item);
+      actions.appendChild(c);
+    }
     const a = document.createElement('a'); a.className = 'btn btn-primary'; a.href = `/api/download/${encodeURIComponent(item.name)}`; a.download = ''; a.innerHTML = `${ICON_DOWNLOAD} Download`;
     actions.appendChild(a);
   }
@@ -329,7 +360,7 @@ const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4
 function applyTheme(t) {
   document.documentElement.dataset.theme = t; localStorage.setItem('offshare-theme', t);
   const icon = $('#themeIcon'); if (icon) icon.innerHTML = t === 'light' ? MOON : SUN;
-  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = t === 'light' ? '#f4f6f9' : '#0a0b0d';
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = t === 'light' ? '#f4f6fb' : '#090a12';
 }
 $('#themeBtn').onclick = () => applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
 applyTheme(localStorage.getItem('offshare-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
