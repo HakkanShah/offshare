@@ -16,10 +16,11 @@
         android:paddingBottom="32dp">
 
         <ImageView
-            android:layout_width="200dp"
-            android:layout_height="200dp"
+            android:layout_width="210dp"
+            android:layout_height="210dp"
             android:layout_marginTop="12dp"
-            android:src="@drawable/ic_hero"
+            android:adjustViewBounds="true"
+            android:src="@drawable/offshare_logo"
             android:contentDescription="@string/app_name" />
 
         <LinearLayout

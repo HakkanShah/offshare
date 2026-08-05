@@ -99,8 +99,7 @@ body {
 .topbar.scrolled { border-bottom-color: var(--border); }
 .brand { display: flex; align-items: center; gap: 12px; }
 .brand-logo {
-  width: 40px; height: 40px; border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(45, 212, 191, 0.28);
+  width: 42px; height: 42px; object-fit: contain;
   transition: transform .3s var(--ease-spring);
 }
 .brand-logo:hover { transform: rotate(-6deg) scale(1.06); }
@@ -341,7 +340,7 @@ body {
 
 /* welcome */
 .welcome-card { text-align: center; }
-.welcome-logo { width: 58px; height: 58px; border-radius: 16px; display: block; margin: 0 auto 14px; box-shadow: 0 10px 28px rgba(45,212,191,.3); }
+.welcome-logo { width: 88px; height: 88px; object-fit: contain; display: block; margin: 0 auto 12px; }
 .welcome-note { display: flex; gap: 11px; align-items: center; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 12px 14px; margin-top: 14px; font-size: 13px; color: var(--muted); line-height: 1.5; }
 .welcome-note svg { width: 21px; height: 21px; color: var(--accent); flex-shrink: 0; }
 .devname-field.big { margin-top: 18px; }
