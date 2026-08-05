@@ -185,7 +185,8 @@ function updateSelBar() {
 }
 async function bulkDelete() {
   const items = selectedItems();
-  if (!items.length || !confirm(`Delete ${items.length} item(s) from the shared space?`)) return;
+  if (!items.length) return;
+  if (!(await confirmDialog('Delete selected?', `Remove ${items.length} item(s) from the shared space?`, 'Delete'))) return;
   for (const it of items) {
     const url = it.kind === 'text' ? `/api/text/${it.id}` : `/api/files/${encodeURIComponent(it.name)}`;
     try { await fetch(url, { method: 'DELETE' }); } catch (e) {}
@@ -208,13 +209,16 @@ function bulkDownload() {
   toast(`Downloading ${files.length} file(s)…`, ICON_DOWNLOAD);
 }
 function attachLongPress(el, cb) {
-  let timer = null;
-  const start = () => { timer = setTimeout(() => { timer = null; cb(); }, 500); };
+  let timer = null, sx = 0, sy = 0;
+  const start = (x, y) => { sx = x; sy = y; clear(); timer = setTimeout(() => { timer = null; cb(); }, 450); };
   const clear = () => { if (timer) { clearTimeout(timer); timer = null; } };
-  el.addEventListener('touchstart', start, { passive: true });
+  const moved = (x, y) => Math.hypot(x - sx, y - sy) > 12;
+  el.addEventListener('touchstart', (e) => start(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+  el.addEventListener('touchmove', (e) => { if (timer && moved(e.touches[0].clientX, e.touches[0].clientY)) clear(); }, { passive: true });
   el.addEventListener('touchend', clear);
-  el.addEventListener('touchmove', clear);
-  el.addEventListener('mousedown', start);
+  el.addEventListener('touchcancel', clear);
+  el.addEventListener('mousedown', (e) => start(e.clientX, e.clientY));
+  el.addEventListener('mousemove', (e) => { if (timer && moved(e.clientX, e.clientY)) clear(); });
   el.addEventListener('mouseup', clear);
   el.addEventListener('mouseleave', clear);
   el.addEventListener('contextmenu', (e) => { e.preventDefault(); cb(); });
@@ -226,13 +230,31 @@ async function refreshItems() {
   render();
 }
 
+// Custom confirm dialog — WebViews block window.confirm() (returns false), so
+// the built-in one made delete silently do nothing. This works everywhere.
+function confirmDialog(title, message, okLabel = 'Delete') {
+  return new Promise((resolve) => {
+    const m = $('#confirmModal');
+    $('#confirmTitle').textContent = title;
+    $('#confirmMsg').textContent = message;
+    $('#confirmOk').textContent = okLabel;
+    $('#confirmIcon').innerHTML = ICON_TRASH;
+    m.hidden = false;
+    const finish = (v) => { m.hidden = true; $('#confirmOk').onclick = null; $('#confirmCancel').onclick = null; m.onclick = null; resolve(v); };
+    $('#confirmOk').onclick = () => finish(true);
+    $('#confirmCancel').onclick = () => finish(false);
+    m.onclick = (e) => { if (e.target === m) finish(false); };
+  });
+}
+
 async function deleteItem(item) {
-  const label = item.kind === 'text' ? 'this text snippet' : `"${item.name}"`;
-  if (!confirm(`Delete ${label}? This removes it from the shared space.`)) return;
+  const label = item.kind === 'text' ? 'this text snippet' : `“${item.name}”`;
+  if (!(await confirmDialog('Delete?', `Remove ${label} from the shared space?`, 'Delete'))) return;
   const url = item.kind === 'text' ? `/api/text/${item.id}` : `/api/files/${encodeURIComponent(item.name)}`;
-  await fetch(url, { method: 'DELETE' });
+  try { await fetch(url, { method: 'DELETE' }); } catch (e) {}
   state.items = state.items.filter((x) => x !== item);
   render();
+  toast('Deleted', ICON_CHECK);
 }
 
 /* --------------------------------------------------------------- preview */
@@ -557,6 +579,35 @@ $('#selAll').onclick = () => {
   else visible.forEach((it) => state.selected.add(keyOf(it)));
   if (state.selected.size === 0) exitSelect(); else { render(); updateSelBar(); }
 };
+
+/* refresh button */
+$('#refreshBtn').onclick = () => {
+  const b = $('#refreshBtn'); b.classList.add('spinning');
+  Promise.resolve(refreshItems()).finally(() => setTimeout(() => b.classList.remove('spinning'), 500));
+};
+
+/* pull-to-refresh (mobile) */
+(() => {
+  const ptr = $('#ptr'); if (!ptr) return;
+  let startY = 0, pulling = false, dist = 0;
+  const reset = () => { ptr.style.transition = 'transform .3s var(--ease), opacity .3s'; ptr.style.transform = ''; ptr.style.opacity = ''; setTimeout(() => { ptr.style.transition = ''; }, 320); };
+  addEventListener('touchstart', (e) => { if (window.scrollY <= 0 && !state.selectMode) { startY = e.touches[0].clientY; pulling = true; dist = 0; } }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (!pulling) return;
+    dist = e.touches[0].clientY - startY;
+    if (dist > 0 && window.scrollY <= 0) {
+      const d = Math.min(dist * 0.5, 84);
+      ptr.style.transform = `translateX(-50%) translateY(${d}px)`;
+      ptr.style.opacity = Math.min(d / 60, 1);
+      ptr.classList.toggle('ready', d >= 58);
+    }
+  }, { passive: true });
+  addEventListener('touchend', () => {
+    if (!pulling) return; pulling = false;
+    if (dist * 0.5 >= 58) { ptr.classList.add('spinning'); Promise.resolve(refreshItems()).finally(() => { ptr.classList.remove('spinning', 'ready'); reset(); }); }
+    else reset();
+  });
+})();
 
 /* PWA */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

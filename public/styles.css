@@ -74,8 +74,8 @@ body {
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: var(--text);
   background:
-    radial-gradient(820px 360px at 50% -16%, rgba(109, 92, 255, 0.10), transparent 66%),
-    #000000;
+    radial-gradient(820px 360px at 50% -16%, var(--acc-soft), transparent 66%),
+    var(--bg);
   background-attachment: fixed;
   min-height: 100dvh;
   line-height: 1.5;
@@ -83,7 +83,14 @@ body {
   text-rendering: optimizeLegibility;
   overscroll-behavior-y: none;
 }
-.app { max-width: 900px; margin: 0 auto; padding: 0 clamp(14px, 4vw, 30px) calc(84px + env(safe-area-inset-bottom)); }
+/* faint tactile grain across the whole surface */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 140px 140px;
+}
+:root[data-theme="light"] body::before { opacity: .05; }
+.app { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 0 clamp(14px, 4vw, 30px) calc(84px + env(safe-area-inset-bottom)); }
 
 /* --------------------------------------------------------------- topbar */
 .topbar {
@@ -327,6 +334,29 @@ body {
 .toast { border-radius: var(--radius-xs); padding: 12px 16px; font-size: 13.5px; display: flex; align-items: center; gap: 10px; background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo)); border: 1px solid var(--border); border-left: 3px solid var(--acc); box-shadow: var(--raise); animation: toastIn .3s var(--ease-spring); }
 .toast svg { width: 16px; height: 16px; color: var(--acc-hi); flex-shrink: 0; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-16px) scale(.96); } to { opacity: 1; transform: none; } }
+
+/* refresh + pull-to-refresh */
+.library-tools { display: flex; align-items: center; gap: 8px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#refreshBtn.spinning svg { animation: spin .6s linear infinite; }
+.ptr { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 40; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; opacity: 0; pointer-events: none; color: var(--acc-hi); background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo)); border: 1px solid var(--border); box-shadow: var(--raise-sm); }
+.ptr svg { width: 20px; height: 20px; transition: transform .2s; }
+.ptr.ready svg { transform: rotate(180deg); }
+.ptr.spinning svg { animation: spin .6s linear infinite; }
+
+/* long-press friendliness (avoid native image/text menus preempting) */
+.card { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.thumb img { pointer-events: none; }
+
+/* confirm dialog */
+.confirm-card { max-width: 340px; }
+.confirm-icon { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 15px; display: grid; place-items: center; color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 32%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+.confirm-icon svg { width: 24px; height: 24px; }
+.confirm-actions { display: flex; gap: 10px; margin-top: 22px; }
+.confirm-actions .btn { flex: 1; padding: 12px; }
+.btn-danger { color: #fff; border: 1px solid rgba(0,0,0,.28); background: linear-gradient(180deg, #ff7580, #e23b4c); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 8px 18px -6px rgba(226,59,76,.5), 0 2px 4px rgba(0,0,0,.4); }
+.btn-danger:hover { filter: brightness(1.06); }
+.btn-danger:active { transform: translateY(2px); box-shadow: var(--press); }
 
 /* responsive */
 @media (max-width: 620px) {

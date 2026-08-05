@@ -85,7 +85,12 @@
       <section class="library">
         <div class="library-head">
           <h3 class="section-label">Shared <span id="fileTotal" class="count-pill">0</span></h3>
-          <input id="search" class="search" type="search" placeholder="Search…" />
+          <div class="library-tools">
+            <button id="refreshBtn" class="btn btn-icon" title="Refresh" aria-label="Refresh">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/></svg>
+            </button>
+            <input id="search" class="search" type="search" placeholder="Search…" />
+          </div>
         </div>
         <div id="filters" class="filters">
           <button class="chip active" data-filter="all">All</button>
@@ -176,6 +181,22 @@
     <div class="drag-inner">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
       <p>Drop to send</p>
+    </div>
+  </div>
+
+  <!-- Pull-to-refresh indicator -->
+  <div id="ptr" class="ptr"><span class="ptr-spin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/></svg></span></div>
+
+  <!-- Confirm dialog -->
+  <div id="confirmModal" class="modal" hidden>
+    <div class="modal-card confirm-card">
+      <div class="confirm-icon" id="confirmIcon"></div>
+      <h2 id="confirmTitle">Are you sure?</h2>
+      <p class="muted" id="confirmMsg"></p>
+      <div class="confirm-actions">
+        <button id="confirmCancel" class="btn">Cancel</button>
+        <button id="confirmOk" class="btn btn-danger">Delete</button>
+      </div>
     </div>
   </div>
 
