@@ -228,7 +228,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`   Files saved to:   ${STORAGE_DIR}`);
   console.log('\n   Close this window to stop OffShare.\n');
   // When launched as the packaged .exe, pop the UI open automatically.
-  if (IS_PACKAGED && !process.env.OFFSHARE_NO_OPEN) {
+  if ((IS_PACKAGED || process.env.OFFSHARE_OPEN) && !process.env.OFFSHARE_NO_OPEN) {
     exec(`start "" "http://localhost:${PORT}"`);
   }
 });
