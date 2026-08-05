@@ -1,0 +1,36 @@
+{
+  "name": "offshare",
+  "version": "1.0.0",
+  "description": "OffShare - fast, offline local file sharing between phone and desktop over your LAN.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "bundle": "esbuild server.js --bundle --platform=node --format=cjs --target=node18 --outfile=offshare.build.cjs",
+    "build:exe": "npm run bundle && pkg offshare.build.cjs --targets node22-win-x64 --output dist/OffShare.exe --config package.json"
+  },
+  "pkg": {
+    "assets": [
+      "public/**/*"
+    ]
+  },
+  "keywords": [
+    "file-sharing",
+    "offline",
+    "lan",
+    "pwa"
+  ],
+  "author": "Hakkan",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.19.2",
+    "multer": "^2.2.0",
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^6.22.0",
+    "esbuild": "^0.28.1"
+  }
+}

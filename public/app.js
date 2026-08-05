@@ -1,0 +1,388 @@
+/* OffShare front-end — REST + WebSocket, files + text sharing. */
+
+const $ = (s) => document.querySelector(s);
+const grid = $('#grid');
+const state = { items: [], filter: 'all', query: '', devices: [], myId: null };
+const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+/* ------------------------------------------------------------ svg icons */
+const S = (p, w = 1.7) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const ICONS = {
+  image: S('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-4.5-4.5L7 21"/>'),
+  video: S('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M10 9.2v5.6l5-2.8z" fill="currentColor" stroke="none"/>'),
+  audio: S('<path d="M9 18V6l10-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/>'),
+  document: S('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 13h7M8.5 17h7"/>'),
+  archive: S('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M12 4v3M12 12v3"/>'),
+  text: S('<path d="M4 7V5h16v2"/><path d="M9 20h6"/><path d="M12 5v15"/>'),
+  other: S('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'),
+};
+const iconFor = (t) => ICONS[t] || ICONS.other;
+const ICON_DOWNLOAD = S('<path d="M12 3v12"/><path d="m7 11 5 4 5-4"/><path d="M5 21h14"/>', 2);
+const ICON_TRASH = S('<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/>', 1.9);
+const ICON_COPY = S('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>', 1.9);
+const ICON_PLAY = S('<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>');
+const ICON_CHECK = S('<path d="M20 6 9 17l-5-5"/>', 2.2);
+const ICON_INBOX = S('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 6h13l3.5 6v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>', 1.9);
+
+/* --------------------------------------------------------------- helpers */
+function fmtSize(bytes) {
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0, n = bytes;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return `${n.toFixed(n < 10 && i > 0 ? 1 : 0)} ${u[i]}`;
+}
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function deviceName() {
+  let n = localStorage.getItem('offshare-name');
+  if (!n) { n = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Phone' : 'Desktop'; localStorage.setItem('offshare-name', n); }
+  return n;
+}
+async function copyToClipboard(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    ta.remove(); return ok;
+  }
+}
+
+/* ---------------------------------------------------------------- toasts */
+function toast(msg, icon = ICON_INBOX) {
+  const el = document.createElement('div');
+  el.className = 'toast'; el.innerHTML = `${icon}<span></span>`;
+  el.lastElementChild.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; }, 3000);
+  setTimeout(() => el.remove(), 3400);
+}
+
+/* --------------------------------------------------------------- library */
+function matches(item) {
+  const q = state.query.trim().toLowerCase();
+  const inFilter = state.filter === 'all'
+    || (state.filter === 'text' && item.kind === 'text')
+    || (item.kind === 'file' && item.type === state.filter);
+  if (!inFilter) return false;
+  if (!q) return true;
+  return item.kind === 'text' ? item.content.toLowerCase().includes(q) : item.name.toLowerCase().includes(q);
+}
+
+function render() {
+  const items = state.items.filter(matches);
+  $('#fileTotal').textContent = state.items.length;
+  $('#emptyState').hidden = items.length !== 0;
+  grid.innerHTML = '';
+
+  items.forEach((item, idx) => {
+    const card = document.createElement('div');
+    card.style.setProperty('--d', Math.min(idx * 35, 350) + 'ms');
+    card.className = 'card' + (item.kind === 'text' ? ' card-text' : '');
+
+    if (item.kind === 'text') {
+      card.innerHTML = `
+        <div class="thumb" data-preview><div class="text-preview">${esc(item.content)}</div></div>
+        <div class="card-body">
+          <div class="card-name">${iconFor('text')}<span>Text · ${esc(item.from || 'shared')}</span></div>
+          <div class="card-meta">
+            <span class="card-size">${item.content.length.toLocaleString()} chars</span>
+            <span class="card-actions">
+              <button class="icon-btn" data-copy title="Copy">${ICON_COPY}</button>
+              <button class="icon-btn danger" data-del title="Delete">${ICON_TRASH}</button>
+            </span>
+          </div>
+        </div>`;
+      card.querySelector('[data-copy]').onclick = async (e) => { e.stopPropagation(); (await copyToClipboard(item.content)) && toast('Copied to clipboard', ICON_CHECK); };
+    } else {
+      const raw = `/api/raw/${encodeURIComponent(item.name)}`;
+      const dl = `/api/download/${encodeURIComponent(item.name)}`;
+      let thumb;
+      if (item.type === 'image') thumb = `<img loading="lazy" src="${raw}" alt="" />`;
+      else if (item.type === 'video') thumb = `<span class="glyph">${iconFor('video')}</span><span class="play-badge">${ICON_PLAY}</span>`;
+      else thumb = `<span class="glyph">${iconFor(item.type)}</span>`;
+      card.innerHTML = `
+        <div class="thumb tint-${item.type}" data-preview>${thumb}</div>
+        <div class="card-body">
+          <div class="card-name" title="${esc(item.name)}"><span>${esc(item.name)}</span></div>
+          <div class="card-meta">
+            <span class="card-size">${fmtSize(item.size)}</span>
+            <span class="card-actions">
+              <a class="icon-btn" href="${dl}" download title="Download">${ICON_DOWNLOAD}</a>
+              <button class="icon-btn danger" data-del title="Delete">${ICON_TRASH}</button>
+            </span>
+          </div>
+        </div>`;
+    }
+    card.querySelector('[data-preview]').onclick = () => openPreview(item);
+    card.querySelector('[data-del]').onclick = (e) => { e.stopPropagation(); deleteItem(item); };
+    grid.appendChild(card);
+  });
+}
+
+async function refreshItems() {
+  const r = await fetch('/api/items');
+  state.items = (await r.json()).items;
+  render();
+}
+
+async function deleteItem(item) {
+  const label = item.kind === 'text' ? 'this text snippet' : `"${item.name}"`;
+  if (!confirm(`Delete ${label}? This removes it from the shared space.`)) return;
+  const url = item.kind === 'text' ? `/api/text/${item.id}` : `/api/files/${encodeURIComponent(item.name)}`;
+  await fetch(url, { method: 'DELETE' });
+  state.items = state.items.filter((x) => x !== item);
+  render();
+}
+
+/* --------------------------------------------------------------- preview */
+function openPreview(item) {
+  const body = $('#previewBody');
+  const actions = $('#previewActions');
+  actions.innerHTML = '';
+  if (item.kind === 'text') {
+    const pre = document.createElement('pre'); pre.className = 'preview-text'; pre.textContent = item.content;
+    body.innerHTML = ''; body.appendChild(pre);
+    $('#previewName').textContent = `Text · ${item.from || 'shared'}`;
+    const btn = document.createElement('button'); btn.className = 'btn btn-primary'; btn.innerHTML = `${ICON_COPY} Copy`;
+    btn.onclick = async () => { (await copyToClipboard(item.content)) && toast('Copied to clipboard', ICON_CHECK); };
+    actions.appendChild(btn);
+  } else {
+    const raw = `/api/raw/${encodeURIComponent(item.name)}`;
+    if (item.type === 'image') body.innerHTML = `<img src="${raw}" alt="" />`;
+    else if (item.type === 'video') body.innerHTML = `<video src="${raw}" controls autoplay playsinline></video>`;
+    else if (item.type === 'audio') body.innerHTML = `<div class="filedrop">${iconFor('audio')}<audio src="${raw}" controls autoplay style="margin-top:16px"></audio></div>`;
+    else body.innerHTML = `<div class="filedrop">${iconFor(item.type)}<p style="margin-top:8px">${esc(item.name)}</p><p class="muted">Preview not available — download to open.</p></div>`;
+    $('#previewName').textContent = item.name;
+    const a = document.createElement('a'); a.className = 'btn btn-primary'; a.href = `/api/download/${encodeURIComponent(item.name)}`; a.download = ''; a.innerHTML = `${ICON_DOWNLOAD} Download`;
+    actions.appendChild(a);
+  }
+  showModal('#previewModal');
+}
+
+/* --------------------------------------------------------------- uploads */
+function uploadFiles(fileList) {
+  const files = [...fileList];
+  if (!files.length) return;
+  const section = $('#uploads'), list = $('#uploadList');
+  section.hidden = false;
+  const item = document.createElement('div');
+  item.className = 'upload-item';
+  const label = files.length === 1 ? files[0].name : `${files.length} files`;
+  const total = files.reduce((s, f) => s + f.size, 0);
+  item.innerHTML = `<div class="up-row"><span class="up-name"></span><span class="up-pct">0%</span></div><div class="progress"><i></i></div>`;
+  item.querySelector('.up-name').textContent = label;
+  list.prepend(item);
+  const bar = item.querySelector('.progress > i'), pct = item.querySelector('.up-pct');
+
+  const fd = new FormData();
+  for (const f of files) fd.append('files', f);
+  fd.append('from', deviceName());
+
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/upload');
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable) { const p = Math.round((e.loaded / e.total) * 100); bar.style.width = p + '%'; pct.textContent = p + '%'; } };
+  xhr.onload = () => {
+    bar.style.width = '100%'; pct.textContent = '✓ Sent'; item.classList.add('up-done');
+    toast(`Sent ${label} (${fmtSize(total)})`, ICON_CHECK);
+    setTimeout(() => { item.remove(); if (!list.children.length) section.hidden = true; }, 2400);
+    refreshItems();
+  };
+  xhr.onerror = () => { pct.textContent = 'Failed'; pct.style.color = 'var(--danger)'; };
+  xhr.send(fd);
+}
+
+/* ------------------------------------------------------------ text send */
+async function sendText() {
+  const ta = $('#textInput'); const content = ta.value;
+  if (!content.trim()) return;
+  const btn = $('#sendTextBtn'); btn.disabled = true;
+  try {
+    await fetch('/api/text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, from: deviceName() }) });
+    ta.value = ''; updateCharCount(); toast('Text shared', ICON_CHECK); refreshItems();
+  } catch { toast('Failed to send text'); btn.disabled = false; }
+}
+function updateCharCount() {
+  const n = $('#textInput').value.length;
+  $('#charCount').textContent = `${n.toLocaleString()} character${n === 1 ? '' : 's'}`;
+  $('#sendTextBtn').disabled = !$('#textInput').value.trim();
+}
+
+/* ------------------------------------------------------------- websocket */
+let wasConnected = false;
+function setConn(connected) {
+  const dot = $('#statusDot');
+  dot.classList.toggle('reconnecting', !connected);
+  $('#pairBtn').title = connected ? 'Connect a device' : 'Reconnecting…';
+}
+function renderDevices() {
+  const n = state.devices.length;
+  $('#deviceCount').textContent = n;
+  $('#devCount2').textContent = n;
+  $('#statusDot').classList.toggle('online', n > 1);
+  const list = $('#devicesList');
+  list.innerHTML = '';
+  state.devices.forEach((d) => {
+    const li = document.createElement('li');
+    const me = d.id === state.myId;
+    li.className = 'device-row' + (me ? ' me' : '');
+    li.innerHTML = `<span class="device-dot"></span><span class="device-name"></span>${me ? '<span class="device-tag">this device</span>' : ''}`;
+    li.querySelector('.device-name').textContent = d.name;
+    list.appendChild(li);
+  });
+}
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}/ws?name=${encodeURIComponent(deviceName())}`);
+  window._ws = ws;
+  ws.onopen = () => { setConn(true); if (wasConnected) toast('Reconnected', ICON_CHECK); wasConnected = true; };
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === 'welcome') { state.myId = msg.id; state.items = msg.items; render(); }
+    else if (msg.type === 'items') { state.items = msg.items; render(); }
+    else if (msg.type === 'devices') { state.devices = msg.devices; renderDevices(); }
+    else if (msg.type === 'received') {
+      if (msg.from !== deviceName()) {
+        const what = msg.kind === 'text' ? 'text' : `${msg.count} file(s)`;
+        toast(`Received ${what} from ${msg.from}`, ICON_INBOX);
+      }
+      refreshItems();
+    }
+  };
+  ws.onclose = () => { setConn(false); setTimeout(connectWS, 1500); };
+}
+
+/* --------------------------------------------------------------- pairing */
+async function loadInfo() {
+  const info = await (await fetch('/api/info')).json();
+  $('#qrImg').src = info.qr || '';
+  const short = info.url.replace('http://', '');
+  const urlBtn = $('#connectUrl');
+  urlBtn.innerHTML = `${ICON_COPY}<span></span>`;
+  urlBtn.lastElementChild.textContent = short;
+  urlBtn.onclick = async () => { (await copyToClipboard(info.url)) && toast('Address copied', ICON_CHECK); };
+}
+
+/* ---------------------------------------------------------------- modals */
+function showModal(sel) { $(sel).hidden = false; }
+function hideModal(el) { el.hidden = true; const v = el.querySelector('video,audio'); if (v) v.pause(); }
+document.querySelectorAll('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) hideModal(m); }));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.modal:not([hidden])').forEach(hideModal); });
+
+/* ----------------------------------------------------------- composer tabs */
+const indicator = $('#segIndicator');
+document.querySelectorAll('.seg').forEach((seg) => {
+  seg.onclick = () => {
+    document.querySelectorAll('.seg').forEach((s) => s.classList.remove('active'));
+    seg.classList.add('active');
+    const tab = seg.dataset.tab;
+    indicator.classList.toggle('right', tab === 'text');
+    document.querySelectorAll('.panel').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
+    if (tab === 'text') setTimeout(() => $('#textInput').focus(), 60);
+  };
+});
+
+/* ------------------------------------------------------------- wire up */
+$('#pickBtn').onclick = (e) => { e.stopPropagation(); $('#fileInput').click(); };
+$('#dropZone').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = (e) => { uploadFiles(e.target.files); e.target.value = ''; };
+
+$('#textInput').addEventListener('input', updateCharCount);
+$('#textInput').addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') sendText(); });
+$('#sendTextBtn').onclick = sendText;
+
+$('#pairBtn').onclick = () => { refreshInstallHints(); showModal('#pairModal'); };
+const nameInput = $('#deviceNameInput');
+nameInput.value = deviceName();
+let nameTimer;
+nameInput.addEventListener('input', () => {
+  clearTimeout(nameTimer);
+  nameTimer = setTimeout(() => {
+    const v = nameInput.value.trim() || 'Device';
+    localStorage.setItem('offshare-name', v);
+    if (window._ws && window._ws.readyState === 1) window._ws.send(JSON.stringify({ type: 'rename', name: v }));
+    render();
+  }, 400);
+});
+
+$('#filters').addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip'); if (!chip) return;
+  document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+  chip.classList.add('active'); state.filter = chip.dataset.filter; render();
+});
+$('#search').addEventListener('input', (e) => { state.query = e.target.value; render(); });
+
+/* full-screen drag overlay */
+const overlay = $('#dragOverlay');
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => { if (e.dataTransfer?.types?.includes('Files')) { dragDepth++; overlay.hidden = false; } });
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) overlay.hidden = true; });
+window.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; overlay.hidden = true; if (e.dataTransfer?.files?.length) uploadFiles(e.dataTransfer.files); });
+
+/* sticky header shadow on scroll */
+const topbar = document.querySelector('.topbar');
+const onScroll = () => topbar.classList.toggle('scrolled', window.scrollY > 4);
+window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+/* theme */
+const MOON = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t; localStorage.setItem('offshare-theme', t);
+  const icon = $('#themeIcon'); if (icon) icon.innerHTML = t === 'light' ? MOON : SUN;
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = t === 'light' ? '#f4f6f9' : '#0a0b0d';
+}
+$('#themeBtn').onclick = () => applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+applyTheme(localStorage.getItem('offshare-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+
+/* ------------------------------------------------------- install / onboarding */
+let deferredInstall = null;
+const installRow = $('#installRow');
+const installBtn = $('#installBtn');
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); deferredInstall = e; installRow.hidden = false;
+});
+window.addEventListener('appinstalled', () => { deferredInstall = null; installRow.hidden = true; toast('OffShare installed', ICON_CHECK); });
+installBtn.onclick = async () => {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  await deferredInstall.userChoice;
+  deferredInstall = null; installRow.hidden = true;
+};
+
+// On phones (loaded over http on the LAN, so no auto install prompt),
+// show manual "Add to Home screen" guidance instead.
+function refreshInstallHints() {
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  $('#phoneHint').hidden = !(isMobile && !standalone && !deferredInstall);
+}
+
+/* first-run guided welcome */
+function runOnboarding() {
+  if (localStorage.getItem('offshare-onboarded')) return;
+  const wn = $('#welcomeName');
+  wn.value = deviceName();
+  $('#welcomeDesktop').hidden = isMobile;
+  $('#welcomePhone').hidden = !isMobile;
+  showModal('#welcomeModal');
+  $('#welcomeStart').onclick = () => {
+    const v = wn.value.trim() || (isMobile ? 'Phone' : 'Desktop');
+    localStorage.setItem('offshare-name', v);
+    $('#deviceNameInput').value = v;
+    if (window._ws?.readyState === 1) window._ws.send(JSON.stringify({ type: 'rename', name: v }));
+    localStorage.setItem('offshare-onboarded', '1');
+    hideModal($('#welcomeModal'));
+    // Desktop: immediately show how to connect the phone.
+    if (!isMobile) setTimeout(() => showModal('#pairModal'), 250);
+  };
+}
+
+/* PWA */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+/* go */
+refreshInstallHints();
+runOnboarding();
+updateCharCount();
+loadInfo();
+refreshItems();
+connectWS();

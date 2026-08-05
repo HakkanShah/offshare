@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OffShare</string>
+    <string name="tagline">Offline · Local · Fast</string>
+    <string name="address_label">Desktop address</string>
+    <string name="address_hint">e.g. 10.12.80.101:3000</string>
+    <string name="connect">Connect</string>
+    <string name="scan_qr">Scan QR code</string>
+    <string name="recent">Recent</string>
+</resources>

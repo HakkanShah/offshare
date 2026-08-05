@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5" />
+  <meta name="theme-color" content="#0a0b0d" />
+  <title>OffShare</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="/icon.svg" alt="" class="brand-logo" />
+        <div>
+          <h1>OffShare</h1>
+          <p class="tagline">Offline · Local · Fast</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="pairBtn" class="btn chip-device" title="Connect a device">
+          <span class="dot-status" id="statusDot"></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="3" width="7" height="18" rx="1.5"/><path d="M10 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h6"/><path d="M17.5 17.5v.01"/></svg>
+          <span class="count" id="deviceCount">1</span>
+        </button>
+        <button id="themeBtn" class="btn btn-icon" title="Toggle theme" aria-label="Toggle theme">
+          <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- Composer -->
+      <section class="composer">
+        <div class="segmented" id="segmented">
+          <span class="seg-indicator" id="segIndicator"></span>
+          <button class="seg active" data-tab="files">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            Files
+          </button>
+          <button class="seg" data-tab="text">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2"/><path d="M9 20h6"/><path d="M12 5v15"/></svg>
+            Text
+          </button>
+        </div>
+
+        <!-- Files panel -->
+        <div class="panel active" data-panel="files">
+          <div id="dropZone" class="dropzone">
+            <input id="fileInput" type="file" multiple hidden />
+            <div class="drop-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            </div>
+            <h2>Send files</h2>
+            <p class="muted">Drag &amp; drop here, or tap to choose photos, videos, and files</p>
+            <button id="pickBtn" class="btn btn-primary">Choose files</button>
+          </div>
+        </div>
+
+        <!-- Text panel -->
+        <div class="panel" data-panel="text" hidden>
+          <div class="text-composer">
+            <textarea id="textInput" placeholder="Type or paste anything — links, code, notes. Formatting is kept exactly as-is." spellcheck="false"></textarea>
+            <div class="text-composer-bar">
+              <span class="muted char-count" id="charCount">0 characters</span>
+              <button id="sendTextBtn" class="btn btn-primary" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>
+                Send text
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Active uploads -->
+      <section id="uploads" class="uploads" hidden>
+        <h3 class="section-label">Sending</h3>
+        <div id="uploadList" class="upload-list"></div>
+      </section>
+
+      <!-- Shared library -->
+      <section class="library">
+        <div class="library-head">
+          <h3 class="section-label">Shared <span id="fileTotal" class="count-pill">0</span></h3>
+          <input id="search" class="search" type="search" placeholder="Search…" />
+        </div>
+        <div id="filters" class="filters">
+          <button class="chip active" data-filter="all">All</button>
+          <button class="chip" data-filter="image">Images</button>
+          <button class="chip" data-filter="video">Video</button>
+          <button class="chip" data-filter="audio">Audio</button>
+          <button class="chip" data-filter="document">Docs</button>
+          <button class="chip" data-filter="text">Text</button>
+          <button class="chip" data-filter="other">Other</button>
+        </div>
+        <div id="grid" class="grid"></div>
+        <div id="emptyState" class="empty" hidden>
+          <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.5L10 4.5H4a1 1 0 0 0-1 1V19a1 1 0 0 0 1 1z"/></svg></div>
+          <p>Nothing shared yet. Send a file or some text to get started.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- First-run welcome -->
+  <div id="welcomeModal" class="modal" hidden>
+    <div class="modal-card welcome-card">
+      <img class="welcome-logo" src="/icon.svg" alt="" />
+      <h2>Welcome to OffShare</h2>
+      <p class="muted">Share files &amp; text between your devices — instantly, offline, over your own Wi-Fi. No cloud, no accounts.</p>
+      <label class="devname-field big">
+        <span class="muted">Name this device</span>
+        <input id="welcomeName" maxlength="40" placeholder="e.g. My Laptop" />
+      </label>
+      <div id="welcomeDesktop" class="welcome-note" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 18h.01"/><rect x="5" y="2" width="14" height="20" rx="2"/></svg>
+        <span>Next: connect your phone by scanning a QR code.</span>
+      </div>
+      <div id="welcomePhone" class="welcome-note" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        <span>You're connected! Add OffShare to your home screen for an app icon.</span>
+      </div>
+      <button id="welcomeStart" class="btn btn-primary btn-block">Get started</button>
+    </div>
+  </div>
+
+  <!-- Connect / QR modal -->
+  <div id="pairModal" class="modal" hidden>
+    <div class="modal-card">
+      <button class="modal-close" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      <h2>Connect a device</h2>
+      <p class="muted">On your phone, join the same Wi-Fi, then scan this code.</p>
+      <div class="qr-wrap"><img id="qrImg" alt="QR code" /></div>
+      <button id="connectUrl" class="connect-url" title="Tap to copy address"></button>
+
+      <div id="installRow" class="install-row" hidden>
+        <button id="installBtn" class="btn btn-primary btn-block">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 4 5-4"/><path d="M5 21h14"/></svg>
+          Install OffShare as an app
+        </button>
+      </div>
+      <div id="phoneHint" class="phone-hint" hidden>
+        <b>Install on your phone:</b> tap your browser's <b>⋮ / Share</b> button, then <b>Add to Home screen</b>.
+      </div>
+
+      <div class="devices-block">
+        <div class="devices-label">Connected now <span id="devCount2" class="count-pill">1</span></div>
+        <ul id="devicesList" class="devices-list"></ul>
+      </div>
+
+      <label class="devname-field">
+        <span class="muted">You appear as</span>
+        <input id="deviceNameInput" maxlength="40" placeholder="This device" />
+      </label>
+      <p class="hint muted">Works fully offline — both devices just need the same network (or the phone's hotspot).</p>
+    </div>
+  </div>
+
+  <!-- Preview modal -->
+  <div id="previewModal" class="modal" hidden>
+    <div class="modal-card modal-preview">
+      <button class="modal-close" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      <div id="previewBody" class="preview-body"></div>
+      <div class="preview-bar">
+        <span id="previewName" class="preview-name"></span>
+        <div id="previewActions" class="preview-actions"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-screen drag overlay -->
+  <div id="dragOverlay" class="drag-overlay" hidden>
+    <div class="drag-inner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+      <p>Drop to send</p>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
