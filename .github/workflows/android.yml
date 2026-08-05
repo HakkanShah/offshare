@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths:
       - 'android-app/**'
+      - 'public/**'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
