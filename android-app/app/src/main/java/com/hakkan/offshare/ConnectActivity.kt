@@ -35,9 +35,10 @@ class ConnectActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.scanBtn).setOnClickListener {
             val opts = ScanOptions()
-                .setPrompt("Scan the OffShare QR shown on your desktop")
+                .setPrompt("Scan the OffShare QR code")
                 .setBeepEnabled(false)
-                .setOrientationLocked(false)
+                .setOrientationLocked(true)
+                .setCaptureActivity(PortraitCaptureActivity::class.java)
                 .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
             scanLauncher.launch(opts)
         }
