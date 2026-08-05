@@ -204,21 +204,33 @@ function uploadFiles(fileList) {
   list.prepend(item);
   const bar = item.querySelector('.progress > i'), pct = item.querySelector('.up-pct');
 
-  const fd = new FormData();
-  for (const f of files) fd.append('files', f);
-  fd.append('from', deviceName());
-
-  const xhr = new XMLHttpRequest();
-  xhr.open('POST', '/api/upload');
-  xhr.upload.onprogress = (e) => { if (e.lengthComputable) { const p = Math.round((e.loaded / e.total) * 100); bar.style.width = p + '%'; pct.textContent = p + '%'; } };
-  xhr.onload = () => {
-    bar.style.width = '100%'; pct.textContent = '✓ Sent'; item.classList.add('up-done');
-    toast(`Sent ${label} (${fmtSize(total)})`, ICON_CHECK);
-    setTimeout(() => { item.remove(); if (!list.children.length) section.hidden = true; }, 2400);
-    refreshItems();
-  };
-  xhr.onerror = () => { pct.textContent = 'Failed'; pct.style.color = 'var(--danger)'; };
-  xhr.send(fd);
+  // Upload one file per request so both the Node host and the phone host work.
+  let sent = 0, idx = 0;
+  function next() {
+    if (idx >= files.length) {
+      bar.style.width = '100%'; pct.textContent = '✓ Sent'; item.classList.add('up-done');
+      toast(`Sent ${label} (${fmtSize(total)})`, ICON_CHECK);
+      setTimeout(() => { item.remove(); if (!list.children.length) section.hidden = true; }, 2400);
+      refreshItems();
+      return;
+    }
+    const f = files[idx];
+    const fd = new FormData();
+    fd.append('files', f);
+    fd.append('from', deviceName());
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) {
+        const p = Math.round(((sent + e.loaded) / total) * 100);
+        bar.style.width = p + '%'; pct.textContent = p + '%';
+      }
+    };
+    xhr.onload = () => { sent += f.size; idx += 1; next(); };
+    xhr.onerror = () => { pct.textContent = 'Failed'; pct.style.color = 'var(--danger)'; };
+    xhr.send(fd);
+  }
+  next();
 }
 
 /* ------------------------------------------------------------ text send */
@@ -260,11 +272,25 @@ function renderDevices() {
     list.appendChild(li);
   });
 }
+let wsFails = 0, polling = false;
+// A phone host has no WebSocket server. If the socket never opens, fall back to
+// HTTP polling so the exact same UI works whether a desktop or a phone is hosting.
+function startPolling() {
+  if (polling) return;
+  polling = true;
+  setConn(true);
+  state.devices = [{ id: state.myId || 'me', name: deviceName() }];
+  renderDevices();
+  refreshItems();
+  setInterval(refreshItems, 1500);
+}
 function connectWS() {
+  if (polling) return;
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const ws = new WebSocket(`${proto}://${location.host}/ws?name=${encodeURIComponent(deviceName())}`);
   window._ws = ws;
-  ws.onopen = () => { setConn(true); if (wasConnected) toast('Reconnected', ICON_CHECK); wasConnected = true; };
+  let opened = false;
+  ws.onopen = () => { opened = true; wsFails = 0; setConn(true); if (wasConnected) toast('Reconnected', ICON_CHECK); wasConnected = true; };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'welcome') { state.myId = msg.id; state.items = msg.items; render(); }
@@ -278,7 +304,14 @@ function connectWS() {
       refreshItems();
     }
   };
-  ws.onclose = () => { setConn(false); setTimeout(connectWS, 1500); };
+  ws.onerror = () => { try { ws.close(); } catch (e) {} };
+  ws.onclose = () => {
+    setConn(false);
+    if (opened) { setTimeout(connectWS, 1500); return; }   // server dropped → retry
+    wsFails += 1;                                            // never opened
+    if (wsFails >= 2) startPolling();                        // assume phone host
+    else setTimeout(connectWS, 1200);
+  };
 }
 
 /* --------------------------------------------------------------- pairing */

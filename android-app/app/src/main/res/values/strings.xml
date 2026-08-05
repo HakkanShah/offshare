@@ -21,4 +21,16 @@
     <string name="feat_secure_s">Your files stay on your own network</string>
     <string name="get_started">Get Started  →</string>
     <string name="no_login">No login required</string>
+
+    <!-- Choose / Host -->
+    <string name="choose_title">How do you want to share?</string>
+    <string name="host_t">Host a session</string>
+    <string name="host_s">Others connect to this phone. Show a QR &amp; IP.</string>
+    <string name="join_t">Join a session</string>
+    <string name="join_s">Scan a QR or type an IP to connect.</string>
+    <string name="hosting_title">You’re hosting</string>
+    <string name="hosting_sub">On the other device, scan this code or open the address below.</string>
+    <string name="open_offshare">Open OffShare on this phone</string>
+    <string name="stop_hosting">Stop hosting</string>
+    <string name="hosting_hint">Keep the app open while sharing. Works fully offline on your Wi‑Fi or hotspot.</string>
 </resources>

@@ -11,7 +11,7 @@ class SplashActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_splash)
         findViewById<View>(R.id.getStartedBtn).setOnClickListener {
-            startActivity(Intent(this, ConnectActivity::class.java))
+            startActivity(Intent(this, ChooseActivity::class.java))
         }
     }
 }

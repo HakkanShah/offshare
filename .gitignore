@@ -22,3 +22,4 @@ android-app/gradle/wrapper/gradle-wrapper.properties
 *.iml
 localsend/
 apk-out/
+android-app/app/src/main/assets/web/
