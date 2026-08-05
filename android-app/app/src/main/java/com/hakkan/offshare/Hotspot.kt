@@ -42,20 +42,20 @@ object Hotspot {
     }
 
     @Suppress("DEPRECATION")
-    private fun readCreds(res: WifiManager.LocalOnlyHotspotReservation): Creds? = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val c = res.softApConfiguration
-            val ssid = c.ssid
-            val pass = c.passphrase
-            if (ssid.isNullOrBlank() || pass.isNullOrBlank()) null
-            else Creds(ssid.trim('"'), pass)
-        } else {
-            val c = res.wifiConfiguration ?: return null
-            val ssid = c.SSID?.trim('"')
-            val pass = c.preSharedKey?.trim('"')
-            if (ssid.isNullOrBlank() || pass.isNullOrBlank()) null else Creds(ssid, pass)
-        }
-    } catch (e: Exception) { null }
+    private fun readCreds(res: WifiManager.LocalOnlyHotspotReservation): Creds? {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val ssid = res.softApConfiguration.ssid?.trim('"')
+                val pass = res.softApConfiguration.passphrase
+                if (ssid.isNullOrBlank() || pass.isNullOrBlank()) null else Creds(ssid, pass)
+            } else {
+                val c = res.wifiConfiguration
+                val ssid = c?.SSID?.trim('"')
+                val pass = c?.preSharedKey?.trim('"')
+                if (ssid.isNullOrBlank() || pass.isNullOrBlank()) null else Creds(ssid, pass)
+            }
+        } catch (e: Exception) { null }
+    }
 
     fun stop() {
         try { reservation?.close() } catch (_: Exception) {}
