@@ -44,6 +44,26 @@
             android:paddingHorizontal="18dp" android:paddingVertical="12dp"
             android:textColor="@color/accent" android:textSize="17sp" android:textStyle="bold" />
 
+        <TextView
+            android:id="@+id/hotspotInfo"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="14dp" android:gravity="center"
+            android:background="@drawable/bg_recent"
+            android:paddingHorizontal="16dp" android:paddingVertical="12dp"
+            android:textColor="@color/text" android:textSize="14sp" android:lineSpacingExtra="3dp"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/hotspotBtn"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="@string/create_hotspot"
+            android:textColor="@color/accent" android:textAllCaps="false"
+            app:icon="@drawable/ic_broadcast" app:iconTint="@color/accent" app:iconGravity="textStart"
+            app:strokeColor="@color/border" app:cornerRadius="12dp"
+            android:paddingVertical="12dp" />
+
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/openBtn"
             android:layout_width="match_parent" android:layout_height="54dp"

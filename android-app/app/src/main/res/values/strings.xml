@@ -35,5 +35,7 @@
     <string name="hosting_sub">On the other device, tap “Scan or enter a code” and scan this — or type the address below.</string>
     <string name="open_offshare">Open OffShare on this phone</string>
     <string name="stop_hosting">Stop hosting</string>
+    <string name="create_hotspot">Create Wi‑Fi hotspot (no router needed)</string>
+    <string name="hotspot_on">Hotspot on ✓ — others can scan now</string>
     <string name="hosting_hint">Keep the app open while sharing. Works fully offline on your Wi‑Fi or hotspot.</string>
 </resources>

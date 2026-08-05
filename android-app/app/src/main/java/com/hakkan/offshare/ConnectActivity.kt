@@ -1,25 +1,31 @@
 package com.hakkan.offshare
 
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import java.net.HttpURLConnection
+import java.net.URL
 
-/** First screen: type a desktop address or scan its QR to connect. */
+/** Join screen: scan a QR (auto-joins a hotspot if present) or type an address. */
 class ConnectActivity : AppCompatActivity() {
 
     private lateinit var prefs: android.content.SharedPreferences
     private lateinit var recentContainer: LinearLayout
     private lateinit var input: EditText
+    private var busy = false
 
     private val scanLauncher = registerForActivityResult(ScanContract()) { result ->
-        result.contents?.let { connectTo(it) }
+        result.contents?.let { handleScanned(it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,6 +55,15 @@ class ConnectActivity : AppCompatActivity() {
         renderRecents()
     }
 
+    /** Route a scanned QR: hotspot payload → auto-join; otherwise a plain URL. */
+    private fun handleScanned(contents: String) {
+        if (contents.startsWith("OFFSHARE1|")) {
+            val parts = contents.split("|")
+            if (parts.size >= 4) { joinHotspotAndConnect(parts[1], parts[2], parts[3]); return }
+        }
+        connectTo(contents)
+    }
+
     private fun normalize(raw: String): String {
         var url = raw.trim()
         if (!url.startsWith("http://") && !url.startsWith("https://")) url = "http://$url"
@@ -56,10 +71,65 @@ class ConnectActivity : AppCompatActivity() {
     }
 
     private fun connectTo(raw: String) {
+        if (busy) return
         val url = normalize(raw)
         saveRecent(url)
+        toast("Checking connection…")
+        busy = true
+        preflight(url) { ok ->
+            busy = false
+            if (ok) open(url) else toast(unreachableMessage())
+        }
+    }
+
+    private fun joinHotspotAndConnect(ssid: String, pass: String, url: String) {
+        if (busy) return
+        busy = true
+        toast("Joining “$ssid”… approve the Wi-Fi request if asked.")
+        WifiConnect.join(this, ssid, pass, 20000) { ok, msg ->
+            if (!ok) { busy = false; toast(msg); return@join }
+            saveRecent(url)
+            preflight(url) { reachable ->
+                busy = false
+                if (reachable) open(url)
+                else toast("Joined the hotspot but couldn't reach the host. Make sure it's still hosting.")
+            }
+        }
+    }
+
+    private fun open(url: String) {
         startActivity(Intent(this, WebActivity::class.java).putExtra("url", url))
     }
+
+    /** Quick reachability probe so we can show a helpful error instead of a blank WebView. */
+    private fun preflight(url: String, onResult: (Boolean) -> Unit) {
+        Thread {
+            var ok = false
+            try {
+                val conn = URL("$url/api/info").openConnection() as HttpURLConnection
+                conn.connectTimeout = 4000
+                conn.readTimeout = 4000
+                conn.requestMethod = "GET"
+                ok = conn.responseCode in 200..299
+                conn.disconnect()
+            } catch (_: Exception) { ok = false }
+            runOnUiThread { onResult(ok) }
+        }.start()
+    }
+
+    private fun unreachableMessage(): String {
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        val cellularOnly = caps != null &&
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+            !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        return if (cellularOnly)
+            "You're on mobile data. Join the other device's Wi-Fi or hotspot (or scan its hotspot QR), then try again."
+        else
+            "Can't reach that device. Make sure it's hosting and both are on the same network."
+    }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 
     private fun recents(): MutableList<String> {
         val csv = prefs.getString("recents", "") ?: ""

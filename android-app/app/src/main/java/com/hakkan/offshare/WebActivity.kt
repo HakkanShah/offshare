@@ -121,4 +121,11 @@ class WebActivity : AppCompatActivity() {
             }
         })
     }
+
+    override fun onDestroy() {
+        // Unbind from the host's hotspot (if we auto-joined one) so normal
+        // connectivity resumes after leaving the session.
+        WifiConnect.release()
+        super.onDestroy()
+    }
 }
