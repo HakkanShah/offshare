@@ -37,14 +37,41 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="4dp"
-            android:text="@string/tagline"
+            android:text="@string/join_screen_title"
             android:textColor="@color/muted"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
+
+        <!-- Primary action: scan the other device's QR -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/scanBtn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="36dp"
+            android:text="@string/scan_qr"
+            android:textColor="@color/accent_ink"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:textAllCaps="false"
+            app:icon="@drawable/ic_qr"
+            app:iconTint="@color/accent_ink"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/accent"
+            app:cornerRadius="12dp"
+            android:paddingVertical="16dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="@string/scan_hint"
+            android:textColor="@color/faint"
+            android:textSize="12.5sp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="36dp"
+            android:layout_marginTop="28dp"
             android:text="@string/address_label"
             android:textColor="@color/muted"
             android:textSize="12sp"
@@ -68,30 +95,14 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/connectBtn"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="@string/connect"
-            android:textColor="@color/accent_ink"
-            android:textSize="16sp"
-            android:textAllCaps="false"
-            app:backgroundTint="@color/accent"
-            app:cornerRadius="12dp"
-            android:paddingVertical="14dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/scanBtn"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="@string/scan_qr"
+            android:text="@string/connect"
             android:textColor="@color/text"
             android:textSize="16sp"
             android:textAllCaps="false"
-            app:icon="@drawable/ic_qr"
-            app:iconTint="@color/accent"
-            app:iconGravity="textStart"
             app:strokeColor="@color/border"
             app:cornerRadius="12dp"
             android:paddingVertical="14dp" />

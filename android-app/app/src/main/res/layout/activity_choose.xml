@@ -11,9 +11,15 @@
     <TextView
         android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
-        android:layout_marginBottom="24dp"
         android:text="@string/choose_title"
         android:textColor="@color/text" android:textSize="22sp" android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:layout_marginBottom="24dp"
+        android:gravity="center"
+        android:text="@string/choose_sub"
+        android:textColor="@color/muted" android:textSize="13.5sp" />
 
     <!-- Host -->
     <LinearLayout
