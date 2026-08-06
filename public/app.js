@@ -100,6 +100,7 @@ function render() {
     const card = document.createElement('div');
     card.style.setProperty('--d', Math.min(idx * 35, 350) + 'ms');
     card.className = 'card' + (item.kind === 'text' ? ' card-text' : '');
+    card.dataset.key = keyOf(item);
 
     if (item.kind === 'text') {
       card.innerHTML = `
@@ -163,19 +164,26 @@ function enterSelect() {
   state.selectMode = true;
   grid.classList.add('selecting');
   $('#selBar').hidden = false;
+  $('#selectBtn')?.classList.add('active');
+  updateSelBar();
 }
 function exitSelect() {
   state.selectMode = false;
   state.selected.clear();
   grid.classList.remove('selecting');
   $('#selBar').hidden = true;
+  $('#selectBtn')?.classList.remove('active');
   render();
 }
 function toggleSelect(item) {
   const k = keyOf(item);
-  if (state.selected.has(k)) state.selected.delete(k); else state.selected.add(k);
-  if (state.selected.size === 0) { exitSelect(); return; }
-  render(); updateSelBar();
+  const nowSelected = !state.selected.has(k);
+  if (nowSelected) state.selected.add(k); else state.selected.delete(k);
+  // Update only this card's class — no full re-render, so images don't reload/flicker.
+  for (const card of grid.querySelectorAll('.card')) {
+    if (card.dataset.key === k) { card.classList.toggle('selected', nowSelected); break; }
+  }
+  updateSelBar();
 }
 function selectedItems() {
   return state.items.filter((it) => state.selected.has(keyOf(it)));
@@ -641,6 +649,23 @@ $('#refreshBtn').onclick = () => {
     else reset();
   });
 })();
+
+/* dedicated Select button — reliable alternative to long-press */
+$('#selectBtn').onclick = () => { if (state.selectMode) exitSelect(); else enterSelect(); };
+
+/* connect by address (manual fallback when discovery is blocked) */
+function normalizeAddr(raw) {
+  let a = (raw || '').trim();
+  if (!a) return null;
+  if (!/^https?:\/\//i.test(a)) a = 'http://' + a;
+  try { const u = new URL(a); if (!u.port) u.port = '3000'; return u.origin; } catch { return null; }
+}
+$('#manualGo').onclick = () => {
+  const url = normalizeAddr($('#manualIp').value);
+  if (!url) { toast('Enter a valid address like 192.168.1.5:3000'); return; }
+  window.open(url, '_blank');
+};
+$('#manualIp').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#manualGo').click(); });
 
 /* PWA */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
