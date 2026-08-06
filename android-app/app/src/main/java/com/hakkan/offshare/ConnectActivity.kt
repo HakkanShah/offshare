@@ -61,6 +61,33 @@ class ConnectActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         renderRecents()
+        Discovery.startListening(this) { devices -> renderNearby(devices) }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Discovery.stopListening()
+    }
+
+    private fun renderNearby(devices: List<Discovery.Dev>) {
+        val container = findViewById<LinearLayout>(R.id.nearbyContainer)
+        findViewById<View>(R.id.nearbyLabel).visibility = if (devices.isEmpty()) View.GONE else View.VISIBLE
+        container.removeAllViews()
+        for (d in devices) {
+            val row = TextView(this).apply {
+                text = "  ●   ${d.name}      ${d.ip}"
+                textSize = 15f
+                setPadding(dp(16), dp(15), dp(16), dp(15))
+                setTextColor(0xFFEDEFF3.toInt())
+                setBackgroundResource(R.drawable.bg_recent)
+                setOnClickListener { connectTo("http://${d.ip}:${d.port}") }
+            }
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+            container.addView(row, lp)
+        }
     }
 
     /** Route a scanned QR: hotspot payload → auto-join; otherwise a plain URL. */

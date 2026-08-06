@@ -137,7 +137,13 @@
     <div class="modal-card">
       <button class="modal-close" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       <h2>Connect a device</h2>
-      <p class="muted">On your phone, join the same Wi-Fi, then scan this code.</p>
+
+      <div id="nearbyBlock" class="devices-block nearby-block" hidden>
+        <div class="devices-label">Nearby devices — tap to open <span class="dot-status online"></span></div>
+        <ul id="nearbyList" class="devices-list"></ul>
+      </div>
+
+      <p class="muted">Or, on your phone, join the same Wi-Fi and scan this code.</p>
       <div class="qr-wrap"><img id="qrImg" alt="QR code" /></div>
       <button id="connectUrl" class="connect-url" title="Tap to copy address"></button>
 

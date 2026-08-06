@@ -358,6 +358,13 @@ body::before {
 .btn-danger:hover { filter: brightness(1.06); }
 .btn-danger:active { transform: translateY(2px); box-shadow: var(--press); }
 
+/* nearby devices */
+.nearby-block { margin-top: 0; margin-bottom: 10px; }
+.device-row.tappable { cursor: pointer; transition: filter .15s, transform .1s, box-shadow .15s; }
+.device-row.tappable:hover { filter: brightness(1.14); }
+.device-row.tappable:active { transform: translateY(1px); box-shadow: var(--press); }
+.device-go { margin-left: auto; color: var(--acc-hi); font-size: 13px; font-weight: 700; flex-shrink: 0; }
+
 /* responsive */
 @media (max-width: 620px) {
   .app { padding: 0 14px calc(104px + env(safe-area-inset-bottom)); }

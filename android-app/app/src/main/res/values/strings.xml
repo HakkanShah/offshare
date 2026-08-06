@@ -7,6 +7,7 @@
     <string name="connect">Connect</string>
     <string name="scan_qr">Scan QR code</string>
     <string name="scan_hint">Point your camera at the QR shown on the other device</string>
+    <string name="nearby_devices">Nearby devices — tap to connect</string>
     <string name="join_screen_title">Connect to a device</string>
     <string name="recent">Recent</string>
 

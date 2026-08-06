@@ -2,7 +2,7 @@
 
 const $ = (s) => document.querySelector(s);
 const grid = $('#grid');
-const state = { items: [], filter: 'all', query: '', devices: [], myId: null, selectMode: false, selected: new Set() };
+const state = { items: [], filter: 'all', query: '', devices: [], nearby: [], myId: null, selectMode: false, selected: new Set() };
 const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 /* ------------------------------------------------------------ svg icons */
@@ -417,6 +417,21 @@ function renderDevices() {
     list.appendChild(li);
   });
 }
+function renderNearby() {
+  const block = $('#nearbyBlock'), list = $('#nearbyList');
+  const devs = state.nearby || [];
+  block.hidden = devs.length === 0;
+  list.innerHTML = '';
+  devs.forEach((d) => {
+    const li = document.createElement('li');
+    li.className = 'device-row tappable';
+    li.innerHTML = `<span class="device-dot"></span><span class="device-name"></span><span class="device-go">Open ›</span>`;
+    li.querySelector('.device-name').textContent = d.name;
+    li.onclick = () => { window.open(d.url, '_blank'); };
+    list.appendChild(li);
+  });
+}
+
 let wsFails = 0, polling = false;
 // A phone host has no WebSocket server. If the socket never opens, fall back to
 // HTTP polling so the exact same UI works whether a desktop or a phone is hosting.
@@ -438,9 +453,10 @@ function connectWS() {
   ws.onopen = () => { opened = true; wsFails = 0; setConn(true); if (wasConnected) toast('Reconnected', ICON_CHECK); wasConnected = true; };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
-    if (msg.type === 'welcome') { state.myId = msg.id; setItems(msg.items); }
+    if (msg.type === 'welcome') { state.myId = msg.id; setItems(msg.items); if (msg.nearby) { state.nearby = msg.nearby; renderNearby(); } }
     else if (msg.type === 'items') { setItems(msg.items); }
     else if (msg.type === 'devices') { state.devices = msg.devices; renderDevices(); }
+    else if (msg.type === 'nearby') { state.nearby = msg.devices; renderNearby(); }
     else if (msg.type === 'received') {
       if (msg.from !== deviceName()) {
         const what = msg.kind === 'text' ? 'text' : `${msg.count} file(s)`;
@@ -633,6 +649,11 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 refreshInstallHints();
 runOnboarding();
 updateCharCount();
+async function loadNearby() {
+  try { const r = await fetch('/api/nearby'); state.nearby = (await r.json()).devices || []; renderNearby(); } catch (e) {}
+}
 loadInfo();
 refreshItems();
+loadNearby();
+setInterval(loadNearby, 3000);
 connectWS();

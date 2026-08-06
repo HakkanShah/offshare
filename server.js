@@ -8,6 +8,7 @@ import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
 import http from 'node:http';
 import net from 'node:net';
+import dgram from 'node:dgram';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,6 +65,8 @@ function getLanIp() {
 const LAN_IP = getLanIp();
 let activePort = PORT;
 const connectUrl = () => `http://${LAN_IP}:${activePort}`;
+const MY_ID = crypto.randomUUID();
+const DISCOVERY_PORT = 53318;
 
 function safeName(original) {
   const base = path.basename(original || 'file').replace(/[\\/:*?"<>|]/g, '_').trim();
@@ -134,7 +137,7 @@ wss.on('connection', (ws, req) => {
   const name = (url.searchParams.get('name') || 'Device').slice(0, 40);
   const id = crypto.randomUUID();
   peers.set(ws, { id, name });
-  ws.send(JSON.stringify({ type: 'welcome', id, items: listItems() }));
+  ws.send(JSON.stringify({ type: 'welcome', id, items: listItems(), nearby: nearbyList() }));
   broadcastDevices();
 
   ws.on('message', (raw) => {
@@ -168,6 +171,9 @@ app.get('/api/info', async (req, res) => {
   try { qr = await QRCode.toDataURL(url, { margin: 1, width: 240 }); } catch { /* ignore */ }
   res.json({ name: os.hostname(), ip: LAN_IP, port: activePort, url, qr, storage: STORAGE_DIR });
 });
+
+// Devices auto-discovered on the LAN via UDP broadcast (the "Nearby" list).
+app.get('/api/nearby', (req, res) => res.json({ devices: nearbyList() }));
 
 app.get('/api/items', (req, res) => res.json({ items: listItems() }));
 
@@ -233,6 +239,51 @@ function findFreePort(start, cb) {
   tester.listen(start, '0.0.0.0');
 }
 
+/* ---------------------------------------------------------- LAN discovery */
+// Every device periodically broadcasts its presence over UDP; every device
+// listens and keeps a live list, so phones/desktops find each other with no
+// IP typing or QR — tap a name in "Nearby" to connect.
+const nearby = new Map(); // ip -> { ip, name, port, id, ts }
+
+function nearbyList() {
+  const now = Date.now();
+  return [...nearby.values()]
+    .filter((d) => now - d.ts < 8000)
+    .map((d) => ({ ip: d.ip, name: d.name, port: d.port, id: d.id, url: `http://${d.ip}:${d.port}` }));
+}
+function broadcastNearby() { broadcast({ type: 'nearby', devices: nearbyList() }); }
+
+function startDiscovery() {
+  let sock;
+  try { sock = dgram.createSocket({ type: 'udp4', reuseAddr: true }); } catch { return; }
+  sock.on('error', () => { try { sock.close(); } catch { /* ignore */ } });
+  sock.on('message', (msg, rinfo) => {
+    try {
+      const d = JSON.parse(msg.toString());
+      if (d && d.t === 'offshare' && d.id !== MY_ID) {
+        nearby.set(rinfo.address, { ip: rinfo.address, name: d.name || 'Device', port: d.port || 3000, id: d.id, ts: Date.now() });
+        broadcastNearby();
+      }
+    } catch { /* ignore malformed */ }
+  });
+  sock.bind(DISCOVERY_PORT, () => { try { sock.setBroadcast(true); } catch { /* ignore */ } });
+
+  const announce = () => {
+    const payload = Buffer.from(JSON.stringify({ t: 'offshare', id: MY_ID, name: os.hostname(), port: activePort }));
+    // limited broadcast + common subnet broadcast for routers that need it
+    for (const addr of ['255.255.255.255']) {
+      try { sock.send(payload, DISCOVERY_PORT, addr); } catch { /* ignore */ }
+    }
+    // prune stale entries
+    const before = nearby.size;
+    const now = Date.now();
+    for (const [k, v] of nearby) if (now - v.ts > 8000) nearby.delete(k);
+    if (nearby.size !== before) broadcastNearby();
+  };
+  announce();
+  setInterval(announce, 2500);
+}
+
 server.on('error', (e) => {
   console.error('\n   OffShare could not start:', e.message, '\n');
   process.exit(1);
@@ -248,6 +299,7 @@ server.on('listening', () => {
   if ((IS_PACKAGED || process.env.OFFSHARE_OPEN) && !process.env.OFFSHARE_NO_OPEN) {
     exec(`start "" "http://localhost:${activePort}"`);
   }
+  startDiscovery();
 });
 // Also guard the WebSocket server so a stray error can't crash the process.
 wss.on('error', () => {});

@@ -23,12 +23,15 @@ class HostService : Service() {
                 server = HostServer(applicationContext, PORT).also {
                     it.start(fi.iki.elonen.NanoHTTPD.SOCKET_READ_TIMEOUT, false)
                 }
+                // Announce over the LAN so other devices auto-discover this host.
+                Discovery.startAnnouncing(Build.MODEL ?: "Phone", PORT)
             } catch (_: Exception) {}
         }
         return START_STICKY
     }
 
     override fun onDestroy() {
+        try { Discovery.stopAnnouncing() } catch (_: Exception) {}
         try { server?.stop() } catch (_: Exception) {}
         server = null
         super.onDestroy()
