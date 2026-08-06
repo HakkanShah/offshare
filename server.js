@@ -7,6 +7,7 @@ import multer from 'multer';
 import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -61,7 +62,8 @@ function getLanIp() {
 }
 
 const LAN_IP = getLanIp();
-const CONNECT_URL = `http://${LAN_IP}:${PORT}`;
+let activePort = PORT;
+const connectUrl = () => `http://${LAN_IP}:${activePort}`;
 
 function safeName(original) {
   const base = path.basename(original || 'file').replace(/[\\/:*?"<>|]/g, '_').trim();
@@ -128,7 +130,7 @@ function broadcastDevices() {
 }
 
 wss.on('connection', (ws, req) => {
-  const url = new URL(req.url, CONNECT_URL);
+  const url = new URL(req.url, 'http://localhost');
   const name = (url.searchParams.get('name') || 'Device').slice(0, 40);
   const id = crypto.randomUUID();
   peers.set(ws, { id, name });
@@ -161,9 +163,10 @@ const upload = multer({
 });
 
 app.get('/api/info', async (req, res) => {
+  const url = connectUrl();
   let qr = null;
-  try { qr = await QRCode.toDataURL(CONNECT_URL, { margin: 1, width: 240 }); } catch { /* ignore */ }
-  res.json({ name: os.hostname(), ip: LAN_IP, port: PORT, url: CONNECT_URL, qr, storage: STORAGE_DIR });
+  try { qr = await QRCode.toDataURL(url, { margin: 1, width: 240 }); } catch { /* ignore */ }
+  res.json({ name: os.hostname(), ip: LAN_IP, port: activePort, url, qr, storage: STORAGE_DIR });
 });
 
 app.get('/api/items', (req, res) => res.json({ items: listItems() }));
@@ -219,16 +222,33 @@ app.delete('/api/files/:name', (req, res) => {
 
 app.use(express.static(path.join(APP_DIR, 'public')));
 
-server.listen(PORT, '0.0.0.0', () => {
+// Pick a free port BEFORE binding, so a stray previous instance on 3000 no
+// longer blocks startup. (Binding a busy port makes the WebSocket server
+// re-emit an unhandled error and crash, so we must avoid it up front.)
+function findFreePort(start, cb) {
+  if (start > PORT + 30) return cb(start);
+  const tester = net.createServer();
+  tester.once('error', () => { try { tester.close(); } catch { /* ignore */ } findFreePort(start + 1, cb); });
+  tester.once('listening', () => tester.close(() => cb(start)));
+  tester.listen(start, '0.0.0.0');
+}
+
+server.on('error', (e) => {
+  console.error('\n   OffShare could not start:', e.message, '\n');
+  process.exit(1);
+});
+server.on('listening', () => {
   console.log('\n  ============================================');
   console.log('   OffShare is running.  (Keep this window open)');
   console.log('  ============================================');
-  console.log(`   On this desktop:  http://localhost:${PORT}`);
-  console.log(`   On your phone:    ${CONNECT_URL}`);
+  console.log(`   On this desktop:  http://localhost:${activePort}`);
+  console.log(`   On your phone:    ${connectUrl()}`);
   console.log(`   Files saved to:   ${STORAGE_DIR}`);
   console.log('\n   Close this window to stop OffShare.\n');
-  // When launched as the packaged .exe, pop the UI open automatically.
   if ((IS_PACKAGED || process.env.OFFSHARE_OPEN) && !process.env.OFFSHARE_NO_OPEN) {
-    exec(`start "" "http://localhost:${PORT}"`);
+    exec(`start "" "http://localhost:${activePort}"`);
   }
 });
+// Also guard the WebSocket server so a stray error can't crash the process.
+wss.on('error', () => {});
+findFreePort(PORT, (port) => { activePort = port; server.listen(port, '0.0.0.0'); });

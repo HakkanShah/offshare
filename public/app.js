@@ -224,10 +224,26 @@ function attachLongPress(el, cb) {
   el.addEventListener('contextmenu', (e) => { e.preventDefault(); cb(); });
 }
 
-async function refreshItems() {
-  const r = await fetch('/api/items');
-  state.items = (await r.json()).items;
+// Signature of the item list — lets us skip re-rendering when nothing changed,
+// which stops the grid/images flickering under 1.5s polling and keeps long-press
+// working (re-render would otherwise destroy the card being pressed).
+function itemsSig(items) {
+  return items.map((i) => (i.kind === 'text' ? 't:' + i.id : 'f:' + i.name + ':' + i.size + ':' + i.mtime)).join('|');
+}
+function setItems(items) {
+  const sig = itemsSig(items);
+  if (sig === state._sig) return false;
+  state._sig = sig;
+  state.items = items;
   render();
+  return true;
+}
+
+async function refreshItems() {
+  try {
+    const r = await fetch('/api/items');
+    setItems((await r.json()).items);
+  } catch (e) { /* keep current view on transient network hiccup */ }
 }
 
 // Custom confirm dialog — WebViews block window.confirm() (returns false), so
@@ -253,6 +269,7 @@ async function deleteItem(item) {
   const url = item.kind === 'text' ? `/api/text/${item.id}` : `/api/files/${encodeURIComponent(item.name)}`;
   try { await fetch(url, { method: 'DELETE' }); } catch (e) {}
   state.items = state.items.filter((x) => x !== item);
+  state._sig = itemsSig(state.items);
   render();
   toast('Deleted', ICON_CHECK);
 }
@@ -421,8 +438,8 @@ function connectWS() {
   ws.onopen = () => { opened = true; wsFails = 0; setConn(true); if (wasConnected) toast('Reconnected', ICON_CHECK); wasConnected = true; };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
-    if (msg.type === 'welcome') { state.myId = msg.id; state.items = msg.items; render(); }
-    else if (msg.type === 'items') { state.items = msg.items; render(); }
+    if (msg.type === 'welcome') { state.myId = msg.id; setItems(msg.items); }
+    else if (msg.type === 'items') { setItems(msg.items); }
     else if (msg.type === 'devices') { state.devices = msg.devices; renderDevices(); }
     else if (msg.type === 'received') {
       if (msg.from !== deviceName()) {
