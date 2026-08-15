@@ -111,9 +111,14 @@ class ConnectActivity : AppCompatActivity() {
         saveRecent(url)
         toast("Checking connection…")
         busy = true
-        preflight(url) { ok ->
-            busy = false
-            if (ok) open(url) else toast(unreachableMessage())
+        // Route our traffic over Wi-Fi first — hotspots have no internet, so
+        // Android otherwise sends the LAN request over mobile data and it
+        // "loads forever". Best-effort; preflight still runs regardless.
+        WifiConnect.bindWifi(this, 4000L) { _ ->
+            preflight(url) { ok ->
+                busy = false
+                if (ok) open(url) else toast(unreachableMessage())
+            }
         }
     }
 
