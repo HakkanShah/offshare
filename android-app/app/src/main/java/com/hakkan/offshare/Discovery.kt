@@ -90,9 +90,12 @@ object Discovery {
                 announceSock = s
                 val payload = JSONObject().put("t", "offshare").put("id", ID)
                     .put("name", name).put("port", port).toString().toByteArray()
-                val addr = InetAddress.getByName("255.255.255.255")
                 while (announcing) {
-                    try { s.send(DatagramPacket(payload, payload.size, addr, PORT)) } catch (_: Exception) {}
+                    // Limited broadcast PLUS each interface's subnet broadcast — many
+                    // hotspots/routers drop 255.255.255.255 but pass the subnet one.
+                    for (addr in broadcastAddrs()) {
+                        try { s.send(DatagramPacket(payload, payload.size, addr, PORT)) } catch (_: Exception) {}
+                    }
                     Thread.sleep(2500)
                 }
             } catch (_: Exception) {}
@@ -102,5 +105,20 @@ object Discovery {
     fun stopAnnouncing() {
         announcing = false
         try { announceSock?.close() } catch (_: Exception) {}
+    }
+
+    /** Limited broadcast + each interface's subnet-directed broadcast address. */
+    private fun broadcastAddrs(): List<InetAddress> {
+        val list = mutableListOf<InetAddress>()
+        try {
+            for (intf in java.net.NetworkInterface.getNetworkInterfaces()) {
+                if (!intf.isUp || intf.isLoopback) continue
+                for (ia in intf.interfaceAddresses) {
+                    ia.broadcast?.let { list.add(it) }
+                }
+            }
+        } catch (_: Exception) {}
+        try { list.add(InetAddress.getByName("255.255.255.255")) } catch (_: Exception) {}
+        return list
     }
 }

@@ -245,6 +245,24 @@ function findFreePort(start, cb) {
 // IP typing or QR — tap a name in "Nearby" to connect.
 const nearby = new Map(); // ip -> { ip, name, port, id, ts }
 
+// Limited broadcast + each interface's subnet-directed broadcast (address | ~netmask).
+function broadcastAddrs() {
+  const out = new Set(['255.255.255.255']);
+  const ifaces = os.networkInterfaces();
+  for (const name of Object.keys(ifaces)) {
+    for (const n of ifaces[name] || []) {
+      if (n.family === 'IPv4' && !n.internal && n.address && n.netmask) {
+        const ip = n.address.split('.').map(Number);
+        const mask = n.netmask.split('.').map(Number);
+        if (ip.length === 4 && mask.length === 4) {
+          out.add(ip.map((o, i) => (o & mask[i]) | (~mask[i] & 255)).join('.'));
+        }
+      }
+    }
+  }
+  return [...out];
+}
+
 function nearbyList() {
   const now = Date.now();
   return [...nearby.values()]
@@ -270,8 +288,9 @@ function startDiscovery() {
 
   const announce = () => {
     const payload = Buffer.from(JSON.stringify({ t: 'offshare', id: MY_ID, name: os.hostname(), port: activePort }));
-    // limited broadcast + common subnet broadcast for routers that need it
-    for (const addr of ['255.255.255.255']) {
+    // Limited broadcast PLUS each interface's subnet-directed broadcast — many
+    // routers/hotspots drop 255.255.255.255 but pass the subnet broadcast.
+    for (const addr of broadcastAddrs()) {
       try { sock.send(payload, DISCOVERY_PORT, addr); } catch { /* ignore */ }
     }
     // prune stale entries
